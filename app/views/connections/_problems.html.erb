@@ -33,7 +33,7 @@
     <% problems.each do |connection| %>
       <div class="flex items-start justify-between gap-4 rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-sm" role="alert">
         <div>
-          <p class="font-medium text-ink"><%= connection.site.display_name %> <%= connection.needs_key? ? "needs a new API key" : connection.needs_check? ? "stopped updating" : "isn't updating" %></p>
+          <p class="font-medium text-ink"><%= connection.site.display_name %> <%= connection.needs_key? ? "needs a new #{connection.site.session_cookie_credential? ? connection.site.key_name : "API key"}" : connection.needs_check? ? "stopped updating" : "isn't updating" %></p>
           <p class="text-ink-soft"><%= connection.error_message %></p>
         </div>
         <%= link_to "Fix", connection.needs_key? ? edit_settings_connection_key_path(connection) : settings_connection_path(connection), class: "btn-secondary" %>

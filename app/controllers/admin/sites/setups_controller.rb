@@ -57,6 +57,13 @@ class Admin::Sites::SetupsController < Admin::Sites::BaseController
       raise Engines::Error, "Choose how Sherlock reads your own account." unless %w[key script].include?(you)
       raise Engines::Error, @site.key_owner_impossible_reason("member") if you == "key" && @site.user_script?
       raise Engines::Error, "Your own stats can only come from the user script while other members use it too." if you == "script" && key_owner != "user_script"
+      raise Engines::Error, "The script only reports for members. Sherlock reads your own #{@site.name} account with your #{@site.key_name}." if you == "script" && own_account_needs_key?
+    end
+
+    # MyAnonamouse: the script reports for members only, so the admin's own account has to be read with their
+    # cookie. Offering the script there would end in a first report Sherlock refuses.
+    def own_account_needs_key?
+      @site.session_cookie_credential? && !@site.user_script?
     end
 
     # The admin's key is needed when there's none on their account yet, and replaces it when given.

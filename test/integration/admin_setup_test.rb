@@ -169,6 +169,79 @@ class AdminSetupTest < ActionDispatch::IntegrationTest
     assert site.reload.everyone?
   end
 
+  test "on MyAnonamouse the admin's own account is read with their cookie, as the script only reports for members" do
+    InstanceSetting.current.update!(tracker_contact: "admin on IRC")
+    site = sites(:myanonamouse)
+    site.update!(availability: :off)
+    get new_admin_site_setup_path(site)
+    assert_select "input[name=you][value=script][disabled]"
+    assert_select "input[name=you][value=key]:not([disabled])"
+    assert_select "p.label", text: "How other members' stats come in"
+    assert_select "p.label", text: "How their stats come in", count: 0
+    assert_select "label", text: /Not by script/
+    assert_select "label", text: /User script for members/
+    assert_select "label", text: /Their own session cookie/
+    assert_select "label", text: /They never give Sherlock their session cookie/
+    assert_no_match(/a key\. Self-reported/, response.body)
+    assert_select "label", text: /Only the admin saving this setup keeps their session cookie/
+    assert_no_match(/Admins keep their own/, response.body)
+
+    post admin_site_setup_path(site), params: { you: "script", availability: "everyone", key_owner: "user_script" }
+    assert_match "only reports for members", flash[:setup_error]
+    assert site.reload.off?
+    assert site.member_key?, "nothing changed"
+  end
+
+  test "HDBits setup still offers the script for the admin's own account, as before" do
+    InstanceSetting.current.update!(tracker_contact: "admin on IRC")
+    site = sites(:hdbits)
+    site.update!(is_user_script_supported: true, availability: :off)
+    get new_admin_site_setup_path(site)
+    assert_select "input[name=you][value=script]:not([disabled])"
+    assert_select "p.label", text: "How their stats come in"
+    assert_select "label", text: /User script/
+    assert_no_match(/User script for members|Not by script|Only the admin saving this setup/, response.body)
+    assert_select "label", text: /They never give Sherlock their passkey\. Self-reported/
+
+    post admin_site_setup_path(site), params: { you: "script", availability: "everyone", key_owner: "user_script" }
+    assert_nil flash[:setup_error]
+    assert site.reload.user_script_key?
+
+    sites(:broadcasthenet).update!(is_user_script_supported: true, availability: :off)
+    get new_admin_site_setup_path(sites(:broadcasthenet))
+    assert_select "p.label", text: "How their stats come in"
+    assert_select "input[name=you][value=script]:not([disabled])"
+    assert_no_match(/session cookie|User script for members|Not by script|Only the admin saving this setup/, response.body)
+  end
+
+  test "a member's missing credential reads as a session cookie on MyAnonamouse and stays an API key elsewhere" do
+    mam, red = sites(:myanonamouse), sites(:redacted)
+    [ mam, red ].each { _1.update!(availability: "everyone") }
+    mine = @admin.connections.create!(site: mam, external_user_id: "1", external_username: "admin", status: :needs_key)
+    other = @admin.connections.create!(site: red, external_user_id: "2", external_username: "admin", status: :needs_key)
+
+    get settings_connection_path(mine)
+    assert_select "p.font-medium", text: "Session cookie"
+    get settings_connection_path(other)
+    assert_select "p.font-medium", text: "API key"
+
+    html = ApplicationController.render(partial: "connections/problems", locals: { connections: [ mine, other ] }).squish
+    assert_match "MyAnonamouse needs a new session cookie", html
+    assert_match "Redacted needs a new API key", html
+  end
+
+  test "the admin problem list reads the MyAnonamouse switch message through the page, and leaves another tracker's look-alike alone" do
+    mam, red = sites(:myanonamouse), sites(:redacted)
+    mine = users(:newbie).connections.create!(site: mam, external_user_id: "1", external_username: "n", status: :needs_key,
+      error_message: "MyAnonamouse now needs your own session cookie. Add it to keep tracking.")
+    connections(:alice_redacted).update!(status: :needs_key, error_message: "Redacted now needs your own session cookie. Add it to keep tracking.")
+
+    get admin_problems_path
+    assert_match(/newbie.*The site switched to members' own keys\. Key not added yet\./m, css_select("section").text)
+    assert_match(/alice.*Redacted now needs their own session cookie\./m, css_select("section").text)
+    assert_equal [ mam, red ].map(&:id).sort, [ mine.site_id, connections(:alice_redacted).site_id ].sort
+  end
+
   test "no tracker before the contact" do
     post admin_site_setup_path("redacted"), params: { you: "key", availability: "everyone", key_owner: "instance", connection: { api_key: "admin-key" } }
     assert_redirected_to dashboard_path

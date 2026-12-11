@@ -61,7 +61,17 @@ class Connection < ApplicationRecord
 
     stats ||= site.adapter.fetch(api_key)
     transaction do
-      user.connections.create!(site:, credential: api_key, external_user_id: stats.external_user_id,
+      credential = api_key
+      if site.session_cookie_credential?
+        # MyAnonamouse: the admin may have switched the tracker to the user script, or turned it off, while
+        # the request was out. The site's row lock holds that off until this connection is saved
+        # (Site#use_user_script! takes it first for these trackers). The cookie the tracker rotated is kept.
+        site.lock!
+        raise Engines::Error, "#{site.name} can't be added." unless site.available_to?(user) && site.key_allowed_for?(user)
+
+        credential = stats.rotated_credential || api_key
+      end
+      user.connections.create!(site:, credential:, external_user_id: stats.external_user_id,
         external_username: stats.external_username, polled_at: Time.current).tap do |connection|
         connection.snapshots.create!(stats.snapshot_attributes)
       end
@@ -160,9 +170,9 @@ class Connection < ApplicationRecord
       raise ArgumentError, "History must be numbers of 0 or more." if [ uploaded, downloaded, bonus_points || 0 ].any?(&:negative?)
       next unless at.year >= 2000 && at < collected_from && known.add?(at.to_i)
 
-      # The stats tab has no ratio, but it's exact from the totals. Too large to keep is like no download.
+      # The stats tab has no ratio, but it's exact from the totals.
       ratio = (BigDecimal(uploaded) / downloaded).round(4) if downloaded.positive?
-      { uploaded:, downloaded:, ratio: (ratio if ratio && ratio < 10**8), bonus_points:, source: "tracker_history",
+      { uploaded:, downloaded:, ratio:, bonus_points:, source: "tracker_history",
         created_at: at, updated_at: at }
     end
 
@@ -197,6 +207,8 @@ class Connection < ApplicationRecord
   # Raises Engines::Withheld when Sherlock held back (the site is paused or busy, or the tracker asked it
   # to slow down). That isn't the connection's fault, so it changes nothing.
   def poll!
+    return poll_session_cookie! if site.session_cookie_credential?
+
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     refuse_unless_available!
     record(fetch_stats)
@@ -223,6 +235,7 @@ class Connection < ApplicationRecord
     if stats.external_user_id != external_user_id
       raise Engines::Error, "That key belongs to another #{site.name} account. Use a key from #{external_username}."
     end
+    return replace_session_cookie!(stats, api_key) if site.session_cookie_credential?
 
     transaction do
       self.credential = api_key
@@ -345,6 +358,94 @@ class Connection < ApplicationRecord
           external_username: stats.external_username)
       end
       @latest_snapshot = nil
+    end
+
+    # replace_key! for a tracker whose session cookie rotates with its answers (MyAnonamouse). The cookie the
+    # tracker rotated is the credential to keep, and it's saved before the snapshot, so a failing snapshot
+    # can't lose it. The tracker's mode and availability are read again under the site's lock and then this
+    # connection's, the order Site#use_user_script! and Site#use_member_keys! use for these trackers, since
+    # the admin may have changed them while the request was out. A newer key saved before the snapshot drops
+    # this answer.
+    def replace_session_cookie!(stats, api_key)
+      saved = stats.rotated_credential || api_key
+      transaction do
+        site.lock!
+        lock!
+        check_replaceable!
+        update!(credential: saved)
+      end
+      with_lock do
+        next if credential != saved
+
+        self.status = :ok
+        record(stats)
+      end
+    end
+
+    # What replace_key! checks before asking the tracker, for replace_session_cookie! to check again.
+    def check_replaceable!
+      refuse_unless_available!
+      raise Engines::Error, "#{site.name} reads your profile on this Sherlock, not a key." if site.instance_key?
+      raise Engines::Error, "#{site.name} gets your stats from the user script on this Sherlock, not a key." unless site.key_allowed_for?(user)
+    end
+
+    # poll! for a tracker whose session cookie rotates with its answers (MyAnonamouse), and nothing else.
+    # The new cookie is saved on its own, before the snapshot and even when the answer is unusable, or the
+    # old one would be dead on the next poll. Under the row lock, a poll that started with a credential
+    # replaced since (replace_key!) changes nothing: what the old one answered says nothing about the new
+    # one. Returns nil then, true when the answer was recorded and false when the poll failed. A poll
+    # queued before the admin switched the tracker to the user script finds the connection reported by the
+    # script and does nothing, so it can't overwrite the switch's message or delay the first report.
+    def poll_session_cookie!
+      return if reported?
+
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      used = credential
+      refuse_unless_available!
+      stats = fetch_stats
+      used = stored_rotation(used, stats.rotated_credential)
+      recorded = with_lock do
+        next false unless credential == used
+
+        record(stats)
+        true
+      end
+      return unless recorded
+
+      Rails.event.notify("poll.succeeded", site: site.slug, connection_id: id, duration: Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+      true
+    rescue Engines::Withheld => error
+      keep_rotation(used, error.rotated_credential)
+      raise
+    rescue Engines::Error => error
+      used = stored_rotation(used, error.rotated_credential)
+      with_lock do
+        next unless credential == used
+
+        status = case error
+        when Engines::CheckNeeded then :needs_check
+        when Engines::AccessDenied then :needs_key
+        else status_after_error
+        end
+        failed(error, status:, started:)
+      end
+    end
+
+    # Saves the cookie only if the stored credential is still the one the request used. Answers whether it did.
+    def keep_rotation(used, rotated)
+      return false if rotated.blank? || used.nil?
+
+      with_lock do
+        next false unless credential == used
+
+        update!(credential: rotated)
+        true
+      end
+    end
+
+    # The credential this poll counts as its own: the rotated one once it's stored.
+    def stored_rotation(used, rotated)
+      keep_rotation(used, rotated) ? rotated : used
     end
 
     def failed(error, status:, started:)

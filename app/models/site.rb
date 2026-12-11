@@ -1,7 +1,7 @@
 class Site < ApplicationRecord
   enum :engine, { gazelle: "gazelle", hdbits: "hdbits", btn: "btn", gazellegames: "gazellegames", unit3d: "unit3d",
-                  anthelion: "anthelion", animebytes: "animebytes", user_script: "user_script" }
-  enum :credential_kind, { api_key: "api_key", passkey: "passkey" }, suffix: :credential
+                  anthelion: "anthelion", animebytes: "animebytes", myanonamouse: "myanonamouse", user_script: "user_script" }
+  enum :credential_kind, { api_key: "api_key", passkey: "passkey", session_cookie: "session_cookie" }, suffix: :credential
   enum :tier, { supported: "supported", beta: "beta", unsupported: "unsupported" }
   # Who may add and poll the tracker: everyone, only admins and the people granted it in /admin, or
   # nobody. Trackers with a credential_warning start as granted.
@@ -53,9 +53,13 @@ class Site < ApplicationRecord
     Current.user&.is_tracker_name_short? ? short_name : name
   end
 
-  # What the tracker's key is called: HDBits has a passkey.
+  # What the tracker's key is called: HDBits has a passkey, MyAnonamouse a session cookie.
   def key_name
-    passkey_credential? ? "passkey" : "API key"
+    case credential_kind
+    when "passkey" then "passkey"
+    when "session_cookie" then "session cookie"
+    else "API key"
+    end
   end
 
   # Whether members can track it this way (a key_owner): with their own key where it has an API, an
@@ -119,6 +123,8 @@ class Site < ApplicationRecord
     raise Engines::Error, "#{name} has no user script." unless is_user_script_supported?
 
     transaction do
+      # MyAnonamouse takes this lock first, as Connection.connect! and #replace_key! do for it.
+      lock! if session_cookie_credential?
       switched = connections.where.not(credential: nil).or(connections.where.not(profile_code: nil)).or(connections.where(is_key_owner: true))
       switched = switched.where.not(user: keep) if keep
       switched.update_all(credential: nil, profile_code: nil, is_key_owner: false, status: "needs_check",
@@ -271,8 +277,9 @@ class Site < ApplicationRecord
   # admins kept on a user-script site stay.
   def use_member_keys!
     transaction do
+      lock! if session_cookie_credential? # first, as in #use_user_script!
       connections.where(credential: nil).update_all(profile_code: nil, is_key_owner: false, status: "needs_key",
-        error_message: "#{name} now needs your own API key. Add it to keep tracking.")
+        error_message: "#{name} now needs your own #{session_cookie_credential? ? key_name : "API key"}. Add it to keep tracking.")
       update!(key_owner: :member, instance_credential: nil, **(paused_for_key_refused? ? { pause_reason: nil, paused_until: nil } : {}))
     end
   end
@@ -309,6 +316,7 @@ class Site < ApplicationRecord
   # What a connection stores from the key form: the bare key, or with a username, both as JSON.
   def credential_from(params)
     key = params[:api_key].to_s.strip
+    return Engines::Myanonamouse.extract_mam_id(key) if myanonamouse?
     return key unless needs_username?
 
     { :username => params[:username].to_s.strip, (hdbits? ? :passkey : :api_key) => key }.to_json
@@ -345,6 +353,7 @@ class Site < ApplicationRecord
     "phoenixproject" => "#f0844f",
     "anthelion" => "#5faed9",
     "animebytes" => "#e0699b",
+    "myanonamouse" => "#c9a646",
     "aither" => "#8b8d93",
     "blutopia" => "#2f86d6",
     "darkpeers" => "#5e6168",

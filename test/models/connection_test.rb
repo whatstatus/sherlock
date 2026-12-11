@@ -91,6 +91,59 @@ class ConnectionTest < ActiveSupport::TestCase
     assert_nil connection.error_message
   end
 
+  test "every tracker but a session cookie one polls without the lock and the stale-answer check" do
+    connection = connections(:alice_redacted)
+    assert_not connection.site.session_cookie_credential?
+    connection.define_singleton_method(:with_lock) { |*| raise "a poll of #{site.name} must not take the row lock" }
+
+    # A key replaced while the poll is out doesn't drop the answer here: it's recorded, as it always was.
+    stub_redacted_success do
+      Connection.where(id: connection.id).update_all(credential: "replaced-meanwhile")
+      assert_difference -> { connection.snapshots.count }, 1 do
+        assert_equal true, connection.poll!
+      end
+    end
+
+    stub_tracker({ "index" => [ 200, { status: "failure", error: "invalid token" }.to_json ] }) do
+      assert_equal false, connection.poll!, "a failed poll is false, never nil"
+    end
+    assert connection.reload.needs_key?
+  end
+
+  test "connect!, replace_key! and use_user_script! of every tracker but a session cookie one take none of the MyAnonamouse locks" do
+    site = sites(:redacted)
+    site.update!(is_user_script_supported: true, availability: :everyone)
+    locked = ->(name) { ->(*) { raise "#{name} must not be locked or re-read for #{site.name}" } }
+
+    # connect! saves the key as given, without the site's row lock or a second look at the tracker.
+    fresh = Site.find(site.id)
+    fresh.define_singleton_method(:lock!, &locked.("the site"))
+    fresh.define_singleton_method(:reload, &locked.("the site"))
+    stats = stub_redacted_success { fresh.adapter.fetch("new-key") }
+    connected = Connection.connect!(user: users(:newbie), site: fresh, api_key: "new-key", stats:)
+    assert_equal "new-key", connected.reload.credential
+
+    # replace_key! takes neither lock, and doesn't drop its answer for a credential saved meanwhile.
+    connection = connections(:alice_redacted)
+    connection.define_singleton_method(:lock!, &locked.("the connection"))
+    connection.site.define_singleton_method(:lock!, &locked.("the site"))
+    connection.site.define_singleton_method(:reload, &locked.("the site"))
+    stub_redacted_success { connection.replace_key!("alice-new-key") }
+    assert_equal "alice-new-key", connection.reload.credential
+
+    # use_user_script! doesn't lock the site.
+    switching = Site.find(site.id)
+    switching.define_singleton_method(:lock!, &locked.("the site"))
+    switching.use_user_script!(keep: nil)
+    assert switching.reload.user_script_key?
+
+    # Nor does use_member_keys!.
+    back = Site.find(site.id)
+    back.define_singleton_method(:lock!, &locked.("the site"))
+    back.use_member_keys!
+    assert back.reload.member_key?
+  end
+
   test "polls are counted by site and result for /metrics" do
     polls = ->(result) { Yabeda.sherlock.polls_total.values[{ site: "redacted", result: }]&.value.to_i }
     connection = connections(:alice_redacted)

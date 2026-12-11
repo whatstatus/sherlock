@@ -143,12 +143,18 @@ module ApplicationHelper
   def problem_description(connection)
     message = connection.error_message.to_s
     if (stopped = message.match(/\AStopped after (\d+) failed updates\. Last error: (.*) Fix it, then /m))
-      return "Stopped after #{stopped[1]} failed updates. Last error: #{neutral_problem(stopped[2])}"
+      return "Stopped after #{stopped[1]} failed updates. Last error: #{neutral_problem(stopped[2], connection.site)}"
     end
-    neutral_problem(message).presence || "No reason saved."
+    neutral_problem(message, connection.site).presence || "No reason saved."
   end
 
-  def neutral_problem(message)
+  # MyAnonamouse's own switch message, which names a session cookie: only its full generated text counts, so
+  # another tracker's saved error with the same words isn't taken for a mode switch.
+  def neutral_problem(message, site = nil)
+    if site&.session_cookie_credential? && message == "#{site.name} now needs your own session cookie. Add it to keep tracking."
+      return "The site switched to members' own keys. Key not added yet."
+    end
+
     PROBLEMS.find { |pattern, _| message.match?(pattern) }&.last ||
       message.gsub(/\b([Yy])ou(r?)\b/) { "#{$1 == "Y" ? "T" : "t"}he#{$2 == "r" ? "ir" : "y"}" }
   end

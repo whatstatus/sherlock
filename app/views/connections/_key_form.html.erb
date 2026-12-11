@@ -24,7 +24,7 @@
     </div>
   <% end %>
   <div>
-    <%= form.label :api_key, site.hdbits? ? "Passkey" : "API key", class: "label" %>
+    <%= form.label :api_key, site.key_name.upcase_first, class: "label" %>
     <%= render "shared/secret_field", form:, class: "mt-1", required: true, autofocus: !site.needs_username? %>
     <p class="hint mt-1">Your key is encrypted. The person running Sherlock can decrypt it if needed. It's never shown again.</p>
   </div>

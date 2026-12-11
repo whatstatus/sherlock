@@ -11,6 +11,7 @@
 <% stored_availability = site.off? ? (stored_owner == "member" ? "granted" : "everyone") : site.availability %>
 <% key_owner = choices[:key_owner].presence || stored_owner %>
 <% availability = choices[:availability].presence || stored_availability %>
+<% mam = site.session_cookie_credential? %>
 <% you = choices[:you].presence || (site.user_script? || own&.reported? ? "script" : "key") %>
 
 <% if error %>
@@ -34,9 +35,9 @@
     <div class="grid gap-2 sm:grid-cols-2">
       <%= render "admin/sites/setups/choice", name: :you, value: "key", checked: you == "key", disabled: site.user_script?,
             title: "Your #{site.key_name}", hint: site.user_script? ? site.key_owner_impossible_reason("member") : "Sherlock asks #{site.name} for your stats once an hour." %>
-      <%= render "admin/sites/setups/choice", name: :you, value: "script", checked: you == "script", disabled: !site.is_user_script_supported?,
-            target: ("scriptYou" if site.is_user_script_supported?),
-            title: "User script", hint: site.is_user_script_supported? ? "Your browser sends your stats while you browse. Only while other members use the user script too." : site.key_owner_impossible_reason("user_script") %>
+      <%= render "admin/sites/setups/choice", name: :you, value: "script", checked: you == "script", disabled: !site.is_user_script_supported? || (mam && !site.user_script?),
+            target: ("scriptYou" if site.is_user_script_supported? && !(mam && !site.user_script?)),
+            title: (mam && !site.user_script? ? "Not by script" : "User script"), hint: mam && !site.user_script? ? "The user script only reports for other members. On #{site.name}, Sherlock reads your own account with your #{site.key_name}." : (site.is_user_script_supported? ? "Your browser sends your stats while you browse. Only while other members use the user script too." : site.key_owner_impossible_reason("user_script")) %>
     </div>
 
     <% unless site.user_script? %>
@@ -76,11 +77,11 @@
             title: "Everyone you invite", hint: "Anyone on this Sherlock can add #{site.name}." %>
     </div>
 
-    <p class="label mt-5">How their stats come in</p>
+    <p class="label mt-5"><%= mam ? "How other members' stats come in" : "How their stats come in" %></p>
     <div class="mt-2 grid gap-2">
       <% { "member" => [ "Their own #{site.key_name}", "Each member gives Sherlock their #{site.key_name}, and Sherlock asks #{site.name} once an hour." ],
            "instance" => [ "Opt-in link", "Your #{site.key_name} reads their profile, as other members see it, once they put their Sherlock link on it. They never give Sherlock a key." ],
-           "user_script" => [ "User script", "The script in their browser sends what their own profile shows them. They never give Sherlock #{site.passkey_credential? ? "their passkey" : "a key"}. Self-reported, and kept off the leaderboard." ] }.each do |owner, (title, hint)| %>
+           "user_script" => [ (mam ? "User script for members" : "User script"), "The script in their browser sends what their own profile shows them. They never give Sherlock #{site.passkey_credential? ? "their passkey" : (mam ? "their #{site.key_name}" : "a key")}. Self-reported, and kept off the leaderboard.#{" Only the admin saving this setup keeps their #{site.key_name}." if mam}" ] }.each do |owner, (title, hint)| %>
         <% possible = site.key_owner_possible?(owner) %>
         <%= render "admin/sites/setups/choice", name: :key_owner, value: owner, checked: key_owner == owner, disabled: !possible,
               title:, hint: possible ? hint : site.key_owner_impossible_reason(owner) %>

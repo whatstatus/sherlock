@@ -84,7 +84,7 @@
         </div>
       </div>
       <div class="flex items-center justify-between gap-4 p-4">
-        <div><p class="font-medium">API key</p><p class="hint"><%= @connection.credential ? "Saved and encrypted. It's never shown again." : "No key saved." %></p></div>
+        <div><p class="font-medium"><%= @connection.site.session_cookie_credential? ? @connection.site.key_name.upcase_first : "API key" %></p><p class="hint"><%= @connection.credential ? "Saved and encrypted. It's never shown again." : "No key saved." %></p></div>
         <%= link_to @connection.credential ? "Replace key" : "Add key", edit_settings_connection_key_path(@connection), class: "btn-secondary" %>
       </div>
     <% end %>

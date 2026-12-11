@@ -94,6 +94,21 @@ animebytes:
   api_key_url: https://animebytes.tv/user.php?action=edit
   key_instructions: Your API key is in your account settings.
 
+myanonamouse:
+  slug: myanonamouse
+  name: MyAnonamouse
+  short_name: MAM
+  engine: myanonamouse
+  tier: beta
+  credential_kind: session_cookie
+  availability: granted
+  credential_warning: MyAnonamouse has no API key, only a session cookie (mam_id).
+  base_url: https://www.myanonamouse.net
+  tracker_hosts: [myanonamouse.net]
+  api_key_url: https://www.myanonamouse.net/preferences/index.php?view=security
+  key_instructions: Create a session in Preferences -> Security and paste your mam_id cookie.
+  is_user_script_supported: true
+
 passthepopcorn:
   slug: passthepopcorn
   name: PassThePopcorn

@@ -1,0 +1,130 @@
+      // MyAnonamouse answers the member's own browser at /jsonLoad.php?snatch_summary: the account's numbers
+      // and a count for each of its torrent buckets, the same request Engines::Myanonamouse sends with a
+      // mam_id a member gave Sherlock. Here the browser's own signed-in session makes it, so the mam_id never
+      // leaves the browser: what reaches Sherlock is the account's id and name and its numbers. The buckets
+      // each stat adds up come from the engine. Nothing the tracker wrote is repeated in a message, since
+      // those go to Sherlock too.
+      BUCKETS: <%= raw Engines::Myanonamouse::SNATCH_BUCKETS.to_json %>,
+      // What the snapshot columns hold, from the engine: bigint totals, integer counts, numeric(16,2) bonus (in cents).
+      MAX_BYTES: <%= Engines::Myanonamouse::MAX_BYTES %>n,
+      MAX_COUNT: <%= Engines::Myanonamouse::MAX_COUNT %>n,
+      MAX_BONUS_CENTS: <%= Engines::Myanonamouse::MAX_BONUS_CENTS %>n,
+      // The bonus as a string rounded once to two places, half up, with exact decimal math (no floats), or
+      // null if it isn't a number or a digit string, or the rounded value is beyond the column. A number
+      // that JSON.parse gave us is read by its shortest text, as the engine reads a Float.
+      cents(value) {
+        if (typeof value !== "number" && typeof value !== "string") return null
+        const match = /^(\d+)(?:\.(\d+))?$/.exec(String(value))
+        if (!match) return null
+        const fraction = (match[2] || "").padEnd(3, "0")
+        let total = BigInt(match[1] + fraction.slice(0, 2))
+        if (fraction[2] >= "5") total += 1n
+        if (total > this.MAX_BONUS_CENTS) return null
+        const digits = total.toString().padStart(3, "0")
+        return `${digits.slice(0, -2)}.${digits.slice(-2)}`
+      },
+      // A whole number of 0 or more, at most max: a safe integer or a string of digits, as digits. null otherwise.
+      whole(value, max) {
+        let digits = null
+        if (typeof value === "number") {
+          if (Number.isSafeInteger(value) && value >= 0) digits = String(value)
+        } else if (typeof value === "string" && /^\d+$/.test(value)) {
+          digits = BigInt(value).toString()
+        }
+        return digits != null && (max == null || BigInt(digits) <= max) ? digits : null
+      },
+      async collect() {
+        const unreadable = () => new Error("MyAnonamouse sent an answer the script can't read.")
+        const response = await fetch("/jsonLoad.php?snatch_summary", {
+          credentials: "same-origin",
+          headers: { "Accept": "application/json" },
+        })
+        // Signed out: MyAnonamouse sends the browser to its login page, or refuses.
+        if (response.status === 401 || response.status === 403) return
+        if (response.redirected && /login/i.test(new URL(response.url).pathname)) return
+        if (!response.ok) throw new Error(`MyAnonamouse answered ${Number(response.status) || "with an error"}.`)
+
+        // Plain JSON.parse, so invalid syntax (like a leading zero) is refused. A key repeated in the text
+        // takes its last value, as JSON.parse does everywhere; that is accepted, since the answer comes from
+        // the tracker the member is signed in to. A number above 2^53 is rounded by JSON.parse, so any
+        // number that isn't a safe integer is refused below, and only digit strings are exact. 1e0 and 1.0 parse
+        // to the safe integer 1, so they are accepted as 1; 1e30 and 9007199254740993 are not.
+        let body
+        try { body = JSON.parse(await response.text()) } catch { throw unreadable() }
+        if (!body || typeof body !== "object" || Array.isArray(body)) throw unreadable()
+        if (!("uid" in body)) {
+          const error = String(body.Error || body.error || "")
+          if (/not signed in|not logged in/i.test(error)) return
+          if (/rate\s*limit/i.test(error)) throw new Error("MyAnonamouse asked the script to slow down.")
+          throw unreadable()
+        }
+
+        // Every number must be a whole number of 0 or more that its column holds, as a safe integer or a string
+        // of digits. They're sent as digit strings, so none loses a digit on the way.
+        const whole = (value, max) => this.whole(value, max)
+        const uploaded = whole(body.uploaded_bytes, this.MAX_BYTES)
+        const downloaded = whole(body.downloaded_bytes, this.MAX_BYTES)
+        const userId = whole(body.uid)
+        const username = typeof body.username === "string" ? body.username.trim() : ""
+        if (uploaded == null || downloaded == null || userId == null || !username) throw unreadable()
+
+        // Arrays, objects, booleans, blanks and anything but digits fail here.
+        const bonus = body.seedbonus == null ? null : this.cents(body.seedbonus)
+        if (body.seedbonus != null && bonus == null) throw unreadable()
+
+        const summary = this.summary(body.snatch_summary)
+        return {
+          userId,
+          username,
+          stats: {
+            uploaded, downloaded,
+            ratio: this.ratio(uploaded, downloaded),
+            bonus_points: bonus,
+            user_class: typeof body.classname === "string" && body.classname.trim() ? body.classname.trim() : null,
+            seeding: this.total(summary, "seeding"),
+            leeching: this.total(summary, "leeching"),
+            snatched: this.total(summary, "snatched"),
+            hit_and_runs: this.total(summary, "hit_and_runs"),
+            uploads: this.total(summary, "uploads"),
+            required_ratio: null, forum_posts: null, torrent_comments: null,
+          },
+        }
+      },
+      // Upload over download to 4 places, half up like the server's own rounding, from the exact totals. null
+      // without a download.
+      ratio(uploaded, downloaded) {
+        const down = BigInt(downloaded)
+        if (down === 0n) return null
+
+        const text = ((BigInt(uploaded) * 20000n + down) / (2n * down)).toString().padStart(5, "0")
+        return `${text.slice(0, -4)}.${text.slice(-4)}`
+      },
+      // The count of each bucket the answer has, as whole numbers of 0 or more. null when it has no
+      // snatch_summary, an error when what's there is malformed.
+      summary(summary) {
+        if (summary == null) return null
+        if (typeof summary !== "object" || Array.isArray(summary)) throw new Error("MyAnonamouse sent an answer the script can't read.")
+
+        const counts = {}
+        for (const bucket of new Set(Object.values(this.BUCKETS).flat())) {
+          const entry = summary[bucket]
+          if (entry == null) continue
+          if (typeof entry !== "object" || Array.isArray(entry)) throw new Error("MyAnonamouse sent an answer the script can't read.")
+
+          const count = entry.count
+          if (count == null) continue
+
+          const digits = this.whole(count, this.MAX_COUNT)
+          if (digits == null) throw new Error("MyAnonamouse sent an answer the script can't read.")
+          counts[bucket] = Number(digits)
+        }
+        return counts
+      },
+      // The counts of a stat's buckets added up, or null when the answer has none of them.
+      total(summary, stat) {
+        if (!summary) return null
+        const counts = this.BUCKETS[stat].filter((bucket) => bucket in summary).map((bucket) => summary[bucket])
+        const sum = counts.reduce((sum, count) => sum + count, 0)
+        if (sum > Number(this.MAX_COUNT)) throw new Error("MyAnonamouse sent an answer the script can't read.")
+        return counts.length ? sum : null
+      },

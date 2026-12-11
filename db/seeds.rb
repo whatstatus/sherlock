@@ -49,6 +49,17 @@ SITES = [
     base_url: "https://animebytes.tv", api_key_url: "https://animebytes.tv/user.php?action=edit",
     key_instructions: "Your API key is in your account settings. Sherlock also needs your username, since the API doesn't report it."
   },
+  {
+    slug: "myanonamouse", name: "MyAnonamouse", short_name: "MAM", engine: "myanonamouse", tier: "beta",
+    credential_kind: "session_cookie",
+    # Members can also use the user script, which reads their stats in their browser, so the mam_id never
+    # reaches Sherlock (app/views/user_scripts/parsers/_myanonamouse.js.erb).
+    is_user_script_supported: true,
+    base_url: "https://www.myanonamouse.net", tracker_hosts: [ "myanonamouse.net" ],
+    api_key_url: "https://www.myanonamouse.net/preferences/index.php?view=security",
+    credential_warning: "MyAnonamouse has no API key, only a session cookie (mam_id). Anyone holding it can act as you on the site, including spending bonus points, so only give it to a Sherlock whose admin you trust.",
+    key_instructions: "Open Preferences → Security, create a session for Sherlock's IP or ASN, and paste the mam_id cookie value (with or without 'mam_id='). Sessions rotate automatically on each poll."
+  },
   # Sherlock holds no PassThePopcorn key and never asks it anything: the user script reads the member's own
   # profile in their browser (app/views/user_scripts/parsers/_passthepopcorn.js.erb).
   {

@@ -178,6 +178,17 @@ class UserScriptReportsTest < ActionDispatch::IntegrationTest
     assert_equal true, response.parsed_body["history_needed"], "turned back on, so the script sends it again"
   end
 
+  test "imported history keeps a ratio of any size" do
+    report stats: { uploaded: 300, downloaded: 100 }, history_available: true
+    connection = @alice.connections.find_by!(site: sites(:passthepopcorn))
+
+    travel 1.hour do
+      import_history(points: [ { at: (2.days.ago.to_f * 1000).to_i, uploaded: 10**13, downloaded: 1 } ])
+      assert_equal 1, response.parsed_body["added"]
+    end
+    assert_equal BigDecimal(10**13), connection.snapshots.source_tracker_history.sole.ratio
+  end
+
   test "on a tracker with an API, members switch to the script while the admin keeps their key" do
     hdbits = sites(:hdbits)
     hdbits.update!(is_user_script_supported: true, availability: :everyone)

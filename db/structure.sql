@@ -121,7 +121,8 @@ CREATE TYPE sherlockdb.notification_channel_kind AS ENUM (
 
 CREATE TYPE sherlockdb.site_credential_kind AS ENUM (
     'api_key',
-    'passkey'
+    'passkey',
+    'session_cookie'
 );
 
 
@@ -137,7 +138,8 @@ CREATE TYPE sherlockdb.site_engine AS ENUM (
     'unit3d',
     'anthelion',
     'animebytes',
-    'user_script'
+    'user_script',
+    'myanonamouse'
 );
 
 
@@ -857,7 +859,7 @@ CREATE TABLE sherlockdb.snapshots (
     connection_id bigint NOT NULL,
     uploaded bigint NOT NULL,
     downloaded bigint NOT NULL,
-    ratio numeric(12,4),
+    ratio numeric,
     required_ratio numeric(12,4),
     bonus_points numeric(16,2),
     seeding integer,
@@ -3066,6 +3068,7 @@ ALTER TABLE ONLY sherlockdb.status_alerts
 SET search_path TO sherlockdb;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261205120000'),
 ('20261204172549'),
 ('20261204172548'),
 ('20261204170539'),

@@ -19,7 +19,7 @@ The screenshots use made-up demo data.
 - A dashboard with all your trackers, and a history page for each one.
 - Charts for upload, download, ratio and bonus points, plus a comparison across trackers.
 - Supports Redacted, Orpheus, BroadcasTheNet, GazelleGames and HDBits. In beta: PhoenixProject,
-  Anthelion, AnimeBytes, PassThePopcorn, and UNIT3D trackers such as Aither, Blutopia, Seedpool and
+  Anthelion, AnimeBytes, MyAnonamouse, PassThePopcorn, and UNIT3D trackers such as Aither, Blutopia, Seedpool and
   ULCX. To ask for another, see [Requesting a tracker](#requesting-a-tracker).
 - A status page with the website, tracker and IRC checks of each tracker, and alerts on your phone
   through Pushover or ntfy when one goes down or comes back up. Charts shade the outages of your
@@ -127,6 +127,11 @@ who can use each tracker in Admin → Sites:
   Invite tree. A tracker you set up for only yourself starts out this way. HDBits only gives out the passkey from your
   torrents, and anyone holding it can download as you, so people should only add it to a Sherlock
   whose admin they trust.
+  MyAnonamouse has no API key. Members can use the user script, which sends their account's name and
+  stats but never the `mam_id`. Or Sherlock uses your `mam_id` session cookie, which can do anything you
+  can do on the site, including spending bonus points, and only works from the IP address or ASN it was
+  made for. Use the cookie only on your own Sherlock or one whose admin you fully trust. There is no
+  instance key for it.
 - **Off.** Nobody can add it, it stops updating, and the keys members saved for it are deleted. Their
   history stays.
 
@@ -166,7 +171,7 @@ contacts the tracker for them, and no tracker credential ever leaves the browser
 self-reported and stay off the leaderboard. On PassThePopcorn, members can also import the past stats
 the tracker shows, from before they joined Sherlock.
 
-Admins can switch BroadcasTheNet and HDBits to the user script too, in Admin → Sites, if their rules
+Admins can switch BroadcasTheNet, HDBits and MyAnonamouse to the user script too, in Admin → Sites, if their rules
 don't allow handing a key to another server. That deletes the members' keys; admins keep their own.
 
 ### Status checks
@@ -219,7 +224,10 @@ If you lock yourself out of the admin account, run
 ## Requesting a tracker
 
 Sherlock reads trackers through an API that takes a per-user key (an API key or passkey), or through
-the user script where a tracker has no such API. It never asks for passwords or cookies.
+the user script where a tracker has no such API. It never asks for passwords. The one cookie it can
+take is MyAnonamouse's `mam_id`, on a Sherlock you run or fully trust (see
+[Who can use what](#who-can-use-what)). MyAnonamouse also works through the user script, which sends
+stats but never the cookie.
 
 To get a tracker supported, open an
 [issue on GitHub](https://github.com/whatstatus/sherlock/issues) with its name and URL. We'll
