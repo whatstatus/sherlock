@@ -224,13 +224,18 @@ class MyanonamouseUserScriptTest < ActionDispatch::IntegrationTest
         }
         const answers = #{answers.to_json}
         const results = []
+        // Greasemonkey on Firefox doesn't resolve paths against the page, so fetch only takes full URLs.
+        globalThis.location = new URL("https://www.myanonamouse.net/")
         ;(async () => {
           for (const answer of answers) {
-            globalThis.fetch = async () => ({
-              status: answer.status, ok: answer.status >= 200 && answer.status < 300, redirected: !!answer.redirected,
-              url: answer.url || "https://www.myanonamouse.net/jsonLoad.php?snatch_summary",
-              text: async () => answer.raw ?? JSON.stringify(answer.body),
-            })
+            globalThis.fetch = async (url) => {
+              if (!URL.canParse(url)) throw new TypeError(`Not a full URL: ${url}`)
+              return {
+                status: answer.status, ok: answer.status >= 200 && answer.status < 300, redirected: !!answer.redirected,
+                url: answer.url || "https://www.myanonamouse.net/jsonLoad.php?snatch_summary",
+                text: async () => answer.raw ?? JSON.stringify(answer.body),
+              }
+            }
             try { results.push({ found: (await parser.collect()) ?? null }) } catch (error) { results.push({ error: error.message }) }
           }
           console.log(JSON.stringify(results))

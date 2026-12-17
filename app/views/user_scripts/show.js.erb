@@ -251,11 +251,13 @@
     return element
   }
 
-  // A page from the tracker, or the open one when it's that page already.
+  // A page from the tracker, or the open one when it's that page already. Greasemonkey on Firefox runs
+  // the script as an extension, where fetch doesn't resolve paths against the page, so every tracker
+  // request takes a full URL.
   async function fetchPage(path) {
     if (location.pathname + location.search === path) return document
 
-    const response = await fetch(path, { credentials: "same-origin" })
+    const response = await fetch(new URL(path, location.origin), { credentials: "same-origin" })
     if (!response.ok) throw new Error(`The tracker answered ${response.status}.`)
 
     return new DOMParser().parseFromString(await response.text(), "text/html")

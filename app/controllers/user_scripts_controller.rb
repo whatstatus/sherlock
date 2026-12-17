@@ -13,7 +13,10 @@ class UserScriptsController < ApplicationController
   def show
     return head :not_found unless request.host == Rails.configuration.x.app_host
 
+    # A tracker this release has no parser for is skipped: a deploy seeds new trackers while the previous
+    # release still serves.
     @sites = Site.where(is_user_script_supported: true).order(:slug)
+      .select { lookup_context.exists?("user_scripts/parsers/#{_1.slug}", [], true) }
     render formats: :js, content_type: params[:source] ? "text/plain" : "text/javascript"
   end
 end

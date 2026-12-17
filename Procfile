@@ -1,3 +1,3 @@
-release: bin/rails db:migrate db:seed
+release: bin/rails db:migrate
 web: bin/rails server -p $PORT -e $RAILS_ENV
 worker: bin/jobs start

@@ -1,4 +1,9 @@
 {
+  "scripts": {
+    "dokku": {
+      "postdeploy": "bin/rails db:seed"
+    }
+  },
   "healthchecks": {
     "web": [
       {

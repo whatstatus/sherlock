@@ -31,4 +31,4 @@ production:
   port: <%= ENV.fetch("DB_PORT") { 5432 } %>
   database: <%= ENV.fetch("DB_NAME") { "sherlockdb_prod" } %>
   username: <%= ENV.fetch("DB_USER") { "sherlockdb_prod_write" } %>
-  password: <%= ENV["DB_PASSWORD"] %>
+  password: <%= ENV.fetch("DB_PASSWORD") { ENV["DB_PASSWORD_FILE"]&.then { File.read(it).chomp } } %>

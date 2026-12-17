@@ -22,6 +22,15 @@ class UserScriptReportsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "the script leaves out a tracker this release has no parser for" do
+    sites(:redacted).update!(is_user_script_supported: true)
+    host! Rails.configuration.x.app_host
+    get user_script_path
+    assert_response :success
+    assert_not_includes response.body, sites(:redacted).base_url
+    assert_includes response.body, sites(:passthepopcorn).base_url
+  end
+
   test "the first report adds the tracker as self-reported, and another within the hour is dropped" do
     report stats: { uploaded: 12469341468282, downloaded: 11615460738151, ratio: "1.0735", required_ratio: "0.60", seeding: 1 }
     assert_response :success

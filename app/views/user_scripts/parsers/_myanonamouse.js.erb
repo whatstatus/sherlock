@@ -35,7 +35,7 @@
       },
       async collect() {
         const unreadable = () => new Error("MyAnonamouse sent an answer the script can't read.")
-        const response = await fetch("/jsonLoad.php?snatch_summary", {
+        const response = await fetch(new URL("/jsonLoad.php?snatch_summary", location.origin), {
           credentials: "same-origin",
           headers: { "Accept": "application/json" },
         })

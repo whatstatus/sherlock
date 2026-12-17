@@ -44,8 +44,9 @@ Every release publishes an image to `ghcr.io/whatstatus/sherlock` for amd64 and 
 runs on a Raspberry Pi or an Apple Silicon Mac. You need Docker with Compose. Sherlock expects a reverse proxy in front that serves it over HTTPS (Caddy, Traefik, nginx). To run it over
 plain HTTP on a private network, set `FORCE_SSL=false`.
 
-**1. Create your secrets.** This writes `credentials/production.yml.enc` and
-`credentials/production.key`. Back up the key: without it, the saved API keys can't be decrypted.
+**1. Create your secrets.** This writes `credentials/production.yml.enc`, its key
+`credentials/production.key` and the database password `credentials/db-password`. Back up the
+`credentials` folder: without the key, the saved API keys can't be decrypted.
 
 ```sh
 mkdir credentials
@@ -53,14 +54,20 @@ docker run --rm --user "$(id -u):$(id -g)" -e APP_HOST=setup \
   -v "$PWD/credentials:/rails/config/credentials" ghcr.io/whatstatus/sherlock sh -c '
   { echo "secret_key_base: $(bin/rails secret)"; bin/rails db:encryption:init | tail -n 4; } > /tmp/credentials.yml
   EDITOR="cp /tmp/credentials.yml" bin/rails credentials:edit --environment production'
+(umask 077; openssl rand -hex 32 > credentials/db-password)
+```
+
+Sherlock runs as uid 1000 in the container and reads the key and the password from these files. If
+`id -u` doesn't print `1000`, hand the files to that user, and use `sudo` to read them from then on:
+
+```sh
+sudo chown -R 1000:1000 credentials
 ```
 
 **2. Create a `.env` file** next to it:
 
 ```sh
 APP_HOST=sherlock.example.com
-DB_PASSWORD=a-long-random-password
-RAILS_MASTER_KEY=paste-the-contents-of-credentials/production.key
 ```
 
 **3. Create `compose.yml`.** Sherlock runs in one container, which serves the site and polls the
@@ -74,7 +81,8 @@ services:
     environment:
       POSTGRES_DB: sherlockdb_prod
       POSTGRES_USER: sherlockdb_prod_write
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
     volumes:
       - db:/var/lib/postgresql
     healthcheck:
@@ -90,7 +98,9 @@ services:
     env_file: .env
     environment:
       DB_HOST: db
+      DB_PASSWORD_FILE: /run/secrets/db_password
       SOLID_QUEUE_IN_PUMA: "true"
+    secrets: [db_password]
     volumes:
       - ./credentials:/rails/config/credentials:ro
     healthcheck:
@@ -98,15 +108,20 @@ services:
       interval: 5s
       start_period: 60s
 
+secrets:
+  db_password:
+    file: ./credentials/db-password
+
 volumes:
   db:
 ```
 
-Without Compose, against a Postgres you already have:
+Without Compose, against a Postgres you already have, with its password in `credentials/db-password`:
 
 ```sh
 docker run -d --name sherlock --restart unless-stopped -p 3000:3000 --env-file .env \
   -e DB_HOST=your-postgres-host -e SOLID_QUEUE_IN_PUMA=true \
+  -e DB_PASSWORD_FILE=/rails/config/credentials/db-password \
   -v "$PWD/credentials:/rails/config/credentials:ro" ghcr.io/whatstatus/sherlock:latest
 ```
 
@@ -198,8 +213,9 @@ make the server reach into its own network.
 | Variable | Required | What it does |
 |---|---|---|
 | `APP_HOST` | Yes | The domain Sherlock runs on. Requests for other hosts are refused. |
-| `RAILS_MASTER_KEY` | Yes | Decrypts `credentials/production.yml.enc`. |
-| `DB_PASSWORD` | Yes | Password of the Postgres user. |
+| `RAILS_MASTER_KEY` | No | Decrypts `credentials/production.yml.enc`. Without it, Sherlock reads `credentials/production.key`. |
+| `DB_PASSWORD_FILE` | Yes, or `DB_PASSWORD` | File holding the password of the Postgres user. |
+| `DB_PASSWORD` | Yes, or `DB_PASSWORD_FILE` | Password of the Postgres user. Wins over `DB_PASSWORD_FILE`. |
 | `DB_HOST`, `DB_PORT` | No | Where Postgres runs. Default `172.17.0.1:5432`. |
 | `DB_NAME`, `DB_USER` | No | Database and user. Default `sherlockdb_prod` and `sherlockdb_prod_write`. |
 | `FORCE_SSL` | No | `false` serves plain HTTP: no redirect to HTTPS, no secure cookies. Default `true`. |
@@ -246,3 +262,8 @@ Talk about Sherlock in its thread on the Redacted forums, or in `#sherlock` on
 Sherlock started as a PHP app. We don't know who originally wrote it, but its source code was
 maintained in [jimrollenhagen/sherlock](https://github.com/jimrollenhagen/sherlock). The icon and the
 color theme come from that original.
+
+## License
+
+Sherlock is licensed under the [GNU Affero General Public License v3.0](LICENSE). You can run, change
+and share it. If you run a changed version for other people, you have to offer them its source code.
