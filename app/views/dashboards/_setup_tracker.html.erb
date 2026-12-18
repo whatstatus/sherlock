@@ -1,5 +1,5 @@
 <%# The admin's first tracker, inside the setup on the dashboard: pick it, then the same setup as in
-    Admin → Sites (admin/sites/setups/_form). Picking a tracker reloads only this frame. %>
+    each tracker's page (admin/sites/setups/_form). Picking a tracker reloads only this frame. %>
 <%# locals: (site:, choices:, error:) %>
 <%= turbo_frame_tag "first_tracker", data: { turbo_action: "advance" } do %>
   <% if site.nil? %>

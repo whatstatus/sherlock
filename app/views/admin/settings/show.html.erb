@@ -11,7 +11,7 @@
         <p class="hint mt-1">The sites on <%= link_to "whatstatus.info", "https://whatstatus.info", class: "link", target: "_blank", rel: "noopener" %>, where anyone can see their checks that are on, without signing in. Never the check URLs.</p>
       </div>
       <% if @status_sites.empty? %>
-        <p class="hint border-t border-line p-5">No site has a status check on yet. Turn one on on a site's page in <%= link_to "Sites", admin_sites_path, class: "link" %>.</p>
+        <p class="hint border-t border-line p-5">No site has a status check on yet. Turn one on on a tracker's page in <%= link_to "Admin → Trackers", admin_sites_path, class: "link" %>.</p>
       <% else %>
         <ul class="divide-y divide-line border-t border-line">
           <% @status_sites.each do |site| %>

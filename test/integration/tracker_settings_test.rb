@@ -3,15 +3,38 @@ require "test_helper"
 class TrackerSettingsTest < ActionDispatch::IntegrationTest
   test "the tracker settings page shows the color picker" do
     sign_in_as users(:alice)
-    get settings_connection_path(connections(:alice_redacted))
+    get settings_tracker_path(connections(:alice_redacted).site)
     assert_response :success
     assert_match "hex-color-picker", response.body
+  end
+
+  test "one page per tracker: members see their own account, admins also see this Sherlock's settings" do
+    sign_in_as users(:alice)
+    get settings_tracker_path(sites(:redacted))
+    assert_select "h3", text: "Your account"
+    assert_select "h3", text: "This Sherlock", count: 0
+    assert_select "form[action='#{admin_site_path(sites(:redacted))}']", count: 0
+
+    sites(:aither).update!(availability: :off)
+    get settings_tracker_path(sites(:aither))
+    assert_response :not_found, "a member can't open a tracker that's off"
+
+    get "/settings/trackers/#{connections(:alice_redacted).id}"
+    assert_redirected_to settings_tracker_path(sites(:redacted)), "old links by connection id still work"
+
+    sign_in_as users(:admin)
+    get settings_tracker_path(sites(:aither))
+    assert_response :success
+    assert_select "h3", text: "This Sherlock"
+    assert_select "a[href='#{new_admin_site_setup_path(sites(:aither))}']", text: /Set up/
+    get "/admin/sites/aither"
+    assert_redirected_to "/settings/trackers/aither"
   end
 
   test "picking and resetting a tracker color" do
     sign_in_as users(:alice)
     patch settings_connection_color_path(connections(:alice_redacted)), params: { connection: { color: "#1F7FA6" } }
-    assert_redirected_to settings_connection_path(connections(:alice_redacted))
+    assert_redirected_to settings_tracker_path(connections(:alice_redacted).site)
     assert_equal "#1f7fa6", connections(:alice_redacted).reload.display_color
 
     patch settings_connection_color_path(connections(:alice_redacted)), params: { connection: { color: "chartreuse" } }
@@ -73,7 +96,7 @@ class TrackerSettingsTest < ActionDispatch::IntegrationTest
       post settings_connection_poll_path(connection)
       assert_empty requests
     end
-    assert_redirected_to settings_connection_path(connection)
+    assert_redirected_to settings_tracker_path(connection.site)
     assert_match "Try again later", flash[:notice]
   end
 

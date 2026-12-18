@@ -4,11 +4,11 @@
 class Settings::Connections::HistoryImportsController < Settings::Connections::BaseController
   def create
     @connection.update!(history_import: :wanted)
-    redirect_back_or_to settings_connection_path(@connection), notice: "#{@connection.site.display_name}'s history arrives with the next update."
+    redirect_back_or_to settings_tracker_path(@connection.site), notice: "#{@connection.site.display_name}'s history arrives with the next update."
   end
 
   def destroy
     @connection.remove_history!
-    redirect_back_or_to settings_connection_path(@connection), notice: "Imported history removed.", status: :see_other
+    redirect_back_or_to settings_tracker_path(@connection.site), notice: "Imported history removed.", status: :see_other
   end
 end

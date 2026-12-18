@@ -68,7 +68,7 @@ module ApplicationHelper
     Rails.configuration.x.user_script_version.to_s[/\A\d+(\.\d+)*\z/] || "0"
   end
 
-  # Admin → Sites: how Sherlock reads the admin's own account on a tracker, and how other members track it.
+  # Admin → Trackers and each tracker's page: how Sherlock reads the admin's own account on a tracker, and how other members track it.
   def own_tracking_label(site, connection)
     return "Not added" if connection.nil?
 

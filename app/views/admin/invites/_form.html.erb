@@ -34,12 +34,12 @@
     <p class="flex items-start gap-2 rounded-lg border border-line bg-sunken px-4 py-3 text-sm">
       <i class="bi bi-people text-up" aria-hidden="true"></i>
       <span>People who join can track their stats on <strong class="font-medium"><%= open.to_sentence %></strong>.<% if granted.any? %> <%= granted.to_sentence %> only for you and people you grant <%= granted.one? ? "it" : "them" %> to.<% end %>
-        Change this in <%= link_to "Admin → Sites", admin_sites_path, class: "link" %>.</span>
+        Change this in <%= link_to "Admin → Trackers", admin_sites_path, class: "link" %>.</span>
     </p>
   <% else %>
     <p class="flex items-start gap-2 rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-sm" role="alert">
       <i class="bi bi-exclamation-triangle text-warn" aria-hidden="true"></i>
-      <span>People who join can't track any tracker yet. Open one to members in <%= link_to "Admin → Sites", admin_sites_path, class: "link" %> first.</span>
+      <span>People who join can't track any tracker yet. Open one to members in <%= link_to "Admin → Trackers", admin_sites_path, class: "link" %> first.</span>
     </p>
   <% end %>
   <p class="hint">

@@ -4,9 +4,9 @@ class Admin::Sites::StatusTargetsController < Admin::Sites::BaseController
     target = @site.status_targets.find_by!(kind: params[:kind])
     changes = params.expect(status_target: %i[url is_enabled])
     if target.update(changes)
-      redirect_to admin_site_path(@site, anchor: "status-checks"), notice: notice_for(target, changes), status: :see_other
+      redirect_to settings_tracker_path(@site, anchor: "status-checks"), notice: notice_for(target, changes), status: :see_other
     else
-      redirect_to admin_site_path(@site, anchor: "status-checks"), alert: "#{target.label}: URL #{target.errors[:url].to_sentence}.", status: :see_other
+      redirect_to settings_tracker_path(@site, anchor: "status-checks"), alert: "#{target.label}: URL #{target.errors[:url].to_sentence}.", status: :see_other
     end
   end
 

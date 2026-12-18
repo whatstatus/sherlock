@@ -1,6 +1,6 @@
 <%# Setting a tracker up as its admin (Admin::Sites::SetupsController), in two questions: how Sherlock reads
     the admin's own account, and who else may add the tracker and how. Options the tracker can't do stay in
-    view with the reason. Used on the dashboard and in Admin → Sites, and to change it later. %>
+    view with the reason. Used on the dashboard and on each tracker's page, and to change it later. %>
 <%# locals: (site:, choices:, error:, from: nil) %>
 <% own = Current.user.connections.find_by(site:) %>
 <% others = site.connections.where.not(user: Current.user).count %>

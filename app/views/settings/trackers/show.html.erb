@@ -1,0 +1,115 @@
+<%= render layout: "settings/frame" do %>
+  <% from_admin = params[:from] == "admin" && Current.user.is_admin? %>
+  <%= link_to (from_admin ? admin_sites_path : settings_connections_path), class: "hint inline-flex items-center gap-1 hover:text-ink" do %><i class="bi bi-arrow-left"></i> <%= from_admin ? "Admin → Trackers" : "Trackers" %><% end %>
+  <h2 class="heading mt-2 flex items-center gap-3 text-2xl"><%= site_mark @site, size: "size-7" %><%= @site.display_name %></h2>
+
+  <% if Current.user.is_admin? && @site.paused? %>
+    <div class="mt-5 flex items-center justify-between gap-4 rounded-lg border border-down/30 bg-down-soft px-4 py-3 text-sm" role="alert">
+      <p class="text-down">Paused<%= " until #{clock(@site.paused_until)}" if @site.paused_until %>: <%= @site.pause_message %>. Sherlock sends <%= @site.name %> nothing.</p>
+      <%= button_to "Resume", admin_site_pause_path(@site), method: :delete, class: "btn-secondary shrink-0" %>
+    </div>
+  <% end %>
+
+  <% unless @site.off? && !@connection %>
+  <h3 class="section-title mt-6 mb-3">Your account</h3>
+  <% if @connection %>
+    <%= render "settings/trackers/connection", connection: @connection %>
+  <% else %>
+    <section class="card flex flex-wrap items-center justify-between gap-4 p-4">
+      <div>
+        <p class="font-medium">You haven't added <%= @site.name %></p>
+        <p class="hint"><%= @site.reported_by?(Current.user) ? "The user script in your browser sends your #{@site.name} stats." : "Sherlock asks #{@site.name} for your stats once an hour with your #{@site.key_name}." %></p>
+      </div>
+      <%= link_to "Add #{@site.name}", new_site_connection_path(site_slug: @site.slug), class: "btn-primary" %>
+    </section>
+  <% end %>
+  <% end %>
+
+  <% if Current.user.is_admin? %>
+    <h3 class="section-title <%= @site.off? && !@connection ? "mt-6" : "mt-8" %>">This Sherlock</h3>
+    <p class="hint mt-1 mb-3">Members don't see these settings.</p>
+
+    <section class="card divide-y divide-line">
+      <div class="flex flex-wrap items-start justify-between gap-4 p-4">
+        <div class="min-w-0 flex-1">
+          <% if @site.off? %>
+            <p class="eyebrow">Not set up</p>
+            <p class="hint mt-1">Nobody can add <%= @site.name %>, and Sherlock sends it nothing.</p>
+          <% else %>
+            <p class="eyebrow">Other members</p>
+            <p class="mt-1 font-medium"><%= members_tracking_label @site %></p>
+            <p class="hint mt-1">
+              <%= { "member" => "Each member gives Sherlock their own #{@site.key_name}. #{pluralize @key_count, @site.key_name} saved.",
+                    "instance" => "Your #{@site.key_name} reads their #{@site.name} profile, as other members see it, once they put their Sherlock link on it. Removing the link stops the tracking.",
+                    "user_script" => "The user script in their browser sends what their own #{@site.name} profile shows them. Sherlock marks it self-reported." }.fetch(@site.key_owner) %>
+              <%= pluralize @member_count, "other member" %> on <%= @site.name %>.
+            </p>
+            <% if @site.granted? %>
+              <p class="label mt-4">People you picked</p>
+              <% if @granted_users.any? %>
+                <p class="mt-1 text-sm"><%= safe_join(@granted_users.map { link_to _1.username, admin_user_path(_1), class: "link" }, ", ") %></p>
+              <% else %>
+                <p class="hint mt-1">Nobody yet. Pick people on their page in the <%= link_to "Invite tree", admin_users_path, class: "link" %>.</p>
+              <% end %>
+            <% end %>
+          <% end %>
+        </div>
+        <%= link_to new_admin_site_setup_path(@site), class: @site.off? ? "btn-primary" : "btn-secondary" do %><%= @site.off? ? "Set up" : "Change" %> <i class="bi bi-arrow-right"></i><% end %>
+      </div>
+
+      <div class="p-4">
+        <p class="font-medium">Request interval</p>
+        <p class="hint mt-1">The least time between two requests to <%= @site.name %>, from all members, jobs and pages together. Longer is gentler, but fits fewer members: <%= number_with_delimiter @site.capacity %> now.</p>
+        <%= form_with model: @site, url: admin_site_path(@site), method: :patch, class: "mt-3 flex items-center gap-2" do |form| %>
+          <%= form.number_field :request_interval, value: @site.request_interval.to_i, min: 1, max: 3600, class: "input w-24", aria: { label: "Seconds between requests" } %>
+          <span class="text-sm text-ink-soft">seconds</span>
+          <%= form.submit "Save", class: "btn-secondary" %>
+        <% end %>
+      </div>
+
+      <% unless @site.off? %>
+        <% unless @site.paused? %>
+          <div class="flex items-center justify-between gap-4 p-4">
+            <div><p class="font-medium">Pause for everyone</p><p class="hint">Stops every request to <%= @site.name %>, for all members, until you resume.</p></div>
+            <%= button_to "Pause", admin_site_pause_path(@site), class: "btn-secondary" %>
+          </div>
+        <% end %>
+
+        <% if params[:confirm] == "off" %>
+          <div id="turn-off" class="bg-warn-soft p-4" role="alert">
+            <p class="font-medium">Turn off <%= @site.name %>?</p>
+            <p class="mt-1 text-sm text-ink-soft"><%= pluralize @key_count, "member" %> connected <%= @site.name %> with their own key. Their keys are deleted now. Their history stays.</p>
+            <div class="mt-3 flex gap-2">
+              <%= button_to "Turn off and delete #{pluralize @key_count, "key"}", admin_site_path(@site), method: :patch, params: { site: { availability: "off" }, confirmed: 1 }, class: "btn-danger" %>
+              <%= link_to "Cancel", settings_tracker_path(@site), class: "btn-quiet" %>
+            </div>
+          </div>
+        <% else %>
+          <div id="turn-off" class="flex items-center justify-between gap-4 p-4">
+            <div><p class="font-medium">Turn off <%= @site.name %></p><p class="hint">Nobody can add it, it stops updating for everyone, and members' keys for it are deleted. History stays.</p></div>
+            <%= button_to "Turn off", admin_site_path(@site), method: :patch, params: { site: { availability: "off" } }, class: "btn-danger",
+                  form: { data: { turbo_confirm: (@key_count.zero? ? "Turn off #{@site.name}? It stops updating for everyone. History stays." : nil) } } %>
+          </div>
+        <% end %>
+      <% end %>
+    </section>
+
+    <% if @status_targets.any? %>
+      <section id="status-checks" class="card mt-4 divide-y divide-line">
+        <div class="flex flex-wrap items-start justify-between gap-4 p-4">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">Status checks</p>
+            <p class="hint mt-1">What Sherlock watches to tell whether <%= @site.name %> is up. Checks never use a member's key or passkey.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="hint"><%= @status_targets.count(&:is_enabled?) %> of <%= @status_targets.size %> on</span>
+            <%= link_to status_path, class: "btn-secondary" do %>Open status <i class="bi bi-arrow-right"></i><% end %>
+          </div>
+        </div>
+        <% @status_targets.each do |target| %>
+          <%= render "admin/sites/status_target", target:, latest: @latest_checks[target.id] %>
+        <% end %>
+      </section>
+    <% end %>
+  <% end %>
+<% end %>

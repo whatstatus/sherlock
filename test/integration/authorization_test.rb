@@ -97,7 +97,7 @@ class AuthorizationTest < ActionDispatch::IntegrationTest
     get status_path
     assert_response :success
     assert_select "h2", text: "Tracker status"
-    assert_select "a[href='#{admin_site_path(site, anchor: "status-checks")}']", count: 0
+    assert_select "a[href='#{settings_tracker_path(site, anchor: "status-checks")}']", count: 0
     assert_select "a[href='#{admin_sites_path}']", count: 0
   end
 

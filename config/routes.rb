@@ -55,7 +55,9 @@ Rails.application.routes.draw do
   namespace :settings do
     root to: redirect("/settings/trackers")
     resource :tracker_order, only: :update
-    resources :connections, only: %i[index show destroy], path: "trackers" do
+    # One page per tracker, by slug: the user's own account on it, and for admins this Sherlock's settings for it.
+    resources :trackers, only: :show, param: :slug
+    resources :connections, only: %i[index destroy], path: "trackers" do
       scope module: :connections do
         resource :key, only: %i[edit update]
         resource :color, only: :update
@@ -109,7 +111,10 @@ Rails.application.routes.draw do
     resources :connections, only: [] do
       resource :stop, only: :create, module: :connections
     end
-    resources :sites, only: %i[index show update], param: :slug do
+    # Each tracker's own settings live on its page in Settings (Settings::TrackersController).
+    get "sites", to: redirect("/admin/trackers"), as: :old_sites
+    get "sites/:slug", to: redirect("/settings/trackers/%{slug}"), as: :old_site
+    resources :sites, only: %i[index update], param: :slug, path: "trackers" do
       scope module: :sites do
         resource :setup, only: %i[new create]
         resource :pause, only: %i[create destroy]

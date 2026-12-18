@@ -1,4 +1,4 @@
-# Settings for the whole instance (InstanceSetting), as opposed to each tracker's in Admin → Sites.
+# Settings for the whole instance (InstanceSetting), as opposed to each tracker's on its tracker page.
 class Admin::SettingsController < Admin::BaseController
   def show
     @setting = InstanceSetting.current

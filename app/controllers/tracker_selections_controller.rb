@@ -4,10 +4,10 @@ class TrackerSelectionsController < ApplicationController
   layout -> { Current.user.onboarded? ? "application" : "public" }
   before_action :require_tracker_contact
 
-
   def show
     @connected_site_ids = Current.user.connections.pluck(:site_id)
-    @sites = Site.available_to(Current.user)
+    # Admins see every tracker, so one that's off leads to its setup instead of a dead end.
+    @sites = Current.user.is_admin? ? Site.where.not(tier: :unsupported).order(:name) : Site.available_to(Current.user)
   end
 
   def update

@@ -1,7 +1,7 @@
 <% content_for :title, "Admin" %>
 <h1 class="heading mb-4 text-3xl">Admin</h1>
 <div class="mb-6 overflow-x-auto"><nav class="flex w-max min-w-full gap-1 border-b border-line text-sm" aria-label="Admin">
-  <% [ [ "Invite tree", admin_users_path ], [ "Invites", admin_invites_path ], [ "Sites", admin_sites_path ], [ "Problems", admin_problems_path ], [ "Settings", admin_settings_path ], [ "Jobs", "/jobs" ] ].each do |label, path| %>
+  <% [ [ "Invite tree", admin_users_path ], [ "Invites", admin_invites_path ], [ "Trackers", admin_sites_path ], [ "Problems", admin_problems_path ], [ "Settings", admin_settings_path ], [ "Jobs", "/jobs" ] ].each do |label, path| %>
     <% active = request.path.start_with?(path) %>
     <%= link_to path, class: [ "-mb-px inline-flex items-center gap-1.5 border-b-2 px-2 py-2 whitespace-nowrap sm:px-3", active ? "border-accent text-ink font-medium" : "border-transparent text-muted hover:text-ink" ], data: ({ turbo: false } if path == "/jobs") do %><%= label %><%= problem_badge if path == admin_problems_path %><% end %>
   <% end %>

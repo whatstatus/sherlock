@@ -74,7 +74,7 @@ class AdminSetupTest < ActionDispatch::IntegrationTest
       post admin_site_setup_path(site), params: { you: "key", availability: "granted", key_owner: "member", connection: { api_key: "wrong" } }
     end
     assert_response :redirect
-    assert_match %r{/admin/sites/orpheus/setup/new\?.*availability=granted}, response.location, "the choices come back with the error"
+    assert_match %r{/admin/trackers/orpheus/setup/new\?.*availability=granted}, response.location, "the choices come back with the error"
     assert site.reload.off?
     follow_redirect!
     assert_select "[role=alert]", text: /Orpheus returned 401/
@@ -83,7 +83,7 @@ class AdminSetupTest < ActionDispatch::IntegrationTest
                    "user" => tracker_file("redacted", "user") }) do
       post admin_site_setup_path(site), params: { you: "key", availability: "granted", key_owner: "member", connection: { api_key: "admin-key" } }
     end
-    assert_redirected_to admin_site_path(site)
+    assert_redirected_to settings_tracker_path(site)
     assert site.reload.granted?
     assert_equal "admin-key", @admin.connections.reload.sole.credential
   end
@@ -141,7 +141,7 @@ class AdminSetupTest < ActionDispatch::IntegrationTest
     stub_tracker_post(tracker_file("hdbits", "user")) do
       post admin_site_setup_path(site), params: { you: "key", availability: "granted", key_owner: "user_script", connection: { api_key: credential[:passkey], username: credential[:username] } }
     end
-    assert_redirected_to admin_site_path(site)
+    assert_redirected_to settings_tracker_path(site)
     assert site.reload.granted?
     assert site.user_script_key?
     assert_equal credential.to_json, @admin.connections.find_by!(site:).credential
@@ -220,9 +220,9 @@ class AdminSetupTest < ActionDispatch::IntegrationTest
     mine = @admin.connections.create!(site: mam, external_user_id: "1", external_username: "admin", status: :needs_key)
     other = @admin.connections.create!(site: red, external_user_id: "2", external_username: "admin", status: :needs_key)
 
-    get settings_connection_path(mine)
+    get settings_tracker_path(mam)
     assert_select "p.font-medium", text: "Session cookie"
-    get settings_connection_path(other)
+    get settings_tracker_path(red)
     assert_select "p.font-medium", text: "API key"
 
     html = ApplicationController.render(partial: "connections/problems", locals: { connections: [ mine, other ] }).squish

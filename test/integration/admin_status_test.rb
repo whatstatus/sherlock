@@ -22,7 +22,7 @@ class AdminStatusTest < ActionDispatch::IntegrationTest
 
     patch admin_site_status_target_path(@site, "website"), params: { status_target: { url: "https://redacted.sh/ajax.php" } }
     patch admin_site_status_target_path(@site, "website"), params: { status_target: { is_enabled: "true" } }
-    assert_redirected_to admin_site_path(@site, anchor: "status-checks")
+    assert_redirected_to settings_tracker_path(@site, anchor: "status-checks")
     assert_equal [ "https://redacted.sh/ajax.php", true ], @website.reload.then { [ _1.url, _1.is_enabled ] }
 
     get status_path

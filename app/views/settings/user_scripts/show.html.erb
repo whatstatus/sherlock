@@ -32,7 +32,7 @@
           <% @connections.each do |connection| %>
             <li class="flex items-center gap-3 py-2">
               <%= site_mark connection.site, size: "size-5" %>
-              <%= link_to connection.site.display_name, settings_connection_path(connection), class: "flex-1 truncate hover:text-accent" %>
+              <%= link_to connection.site.display_name, settings_tracker_path(connection.site), class: "flex-1 truncate hover:text-accent" %>
               <% if connection.error_message || connection.report_overdue? %><i class="bi bi-exclamation-triangle text-warn" title="<%= connection.error_message || "No update for #{time_ago_in_words connection.polled_at}" %>"></i><% end %>
               <span class="hint">Last update <%= time_ago connection.polled_at %></span>
             </li>

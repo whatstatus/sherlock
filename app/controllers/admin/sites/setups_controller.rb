@@ -1,4 +1,4 @@
-# Sets a tracker up, from Admin → Sites and the setup on the dashboard, with two questions. The admin's
+# Sets a tracker up, from its tracker page and the setup on the dashboard, with two questions. The admin's
 # own account: their key, which Sherlock tests first, or the user script. Other members: who may add the
 # tracker (availability: only people the admin picks, or everyone they invite), and how (key_owner): their
 # own key, an opt-in link the admin's key reads, or the user script. A tracker only offers what it can do
@@ -119,7 +119,7 @@ class Admin::Sites::SetupsController < Admin::Sites::BaseController
     def after_setup_path
       return new_site_connection_path(site_slug: @site.slug) if you == "script" && own_connection.nil?
 
-      from_dashboard? ? dashboard_path : admin_site_path(@site)
+      from_dashboard? ? dashboard_path : settings_tracker_path(@site)
     end
 
     def notice

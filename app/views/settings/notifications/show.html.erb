@@ -33,7 +33,7 @@
     <div class="card mt-2 p-5">
       <%= hidden_field_tag "user[status_target_ids][]", "" %>
       <% if @targets.empty? %>
-        <p class="hint">No status checks are on yet.<% if Current.user.is_admin? %> Turn them on for a site in <%= link_to "Admin → Sites", admin_sites_path, class: "link" %>.<% end %></p>
+        <p class="hint">No status checks are on yet.<% if Current.user.is_admin? %> Turn them on for a tracker in <%= link_to "Admin → Trackers", admin_sites_path, class: "link" %>.<% end %></p>
       <% else %>
         <ul class="-my-3 divide-y divide-line">
           <% @targets.each do |site, targets| %>

@@ -135,7 +135,8 @@ trackers every hour.
 ### Who can use what
 
 Every tracker starts off. The admin turns on the first one in the setup on their dashboard, and picks
-who can use each tracker in Admin → Sites:
+who can use each tracker in Admin → Trackers. Each tracker has one settings page: a member's own account
+on it, and below that, for admins only, this Sherlock's settings for it:
 
 - **Everyone.** Anyone on this Sherlock can add it.
 - **Granted only.** Admins, and the people you turn the tracker on for on their page in Admin →
@@ -158,7 +159,7 @@ or set the tracker to Granted only. You're responsible for what your instance as
 
 ### Instance keys
 
-The admin adds a tracker in Admin → Sites with their own key, as on any Sherlock, and ticks whether
+The admin sets up a tracker from Admin → Trackers or Add tracker with their own key, as on any Sherlock, and ticks whether
 people they invite can track their stats there too. On trackers whose API can read other members'
 profiles (Redacted, Orpheus, PhoenixProject and GazelleGames) that uses the admin's key for everyone. Sherlock then reads each member's profile with that key, as other
 members of the tracker see it. A member opts in by putting a Sherlock link on their profile; Sherlock
@@ -186,19 +187,19 @@ contacts the tracker for them, and no tracker credential ever leaves the browser
 self-reported and stay off the leaderboard. On PassThePopcorn, members can also import the past stats
 the tracker shows, from before they joined Sherlock.
 
-Admins can switch BroadcasTheNet, HDBits and MyAnonamouse to the user script too, in Admin → Sites, if their rules
+Admins can switch BroadcasTheNet, HDBits and MyAnonamouse to the user script too, on the tracker's page, if their rules
 don't allow handing a key to another server. That deletes the members' keys; admins keep their own.
 
 ### Status checks
 
 Every tracker can have a website, tracker and IRC check, each turned on by the admin on the tracker's
-page in Admin → Sites. All of them start off. A check counts against the tracker's request interval
+settings page. All of them start off. A check counts against the tracker's request interval
 like any other request, and a 429 pauses it with the rest. Every member sees the checks that are on at
 `/status` and can follow them for alerts in Settings → Notifications.
 
 ### Integrations
 
-Integrations follow the same three choices as trackers, under Integrations in Admin → Sites. The only
+Integrations follow the same three choices as trackers, under Integrations in Admin → Trackers. The only
 one so far is qui, which starts out as Granted only.
 
 **qui.** In Settings → qui, add the address of your [qui](https://getqui.com) and an API key from

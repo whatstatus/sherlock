@@ -1,5 +1,18 @@
 <%# locals: (site:, connected_site_ids:) %>
 <% added = connected_site_ids.include?(site.id) %>
+<% if site.off? && !added %>
+  <%# Only admins see trackers that are off. Picking one sets it up first. %>
+  <%= link_to new_admin_site_setup_path(site), class: "card flex items-center gap-3 p-3 hover:border-line-strong",
+        data: { filter_target: "item", name: "#{site.name} #{site.short_name}".downcase } do %>
+    <i class="bi bi-plus-circle text-base leading-none text-muted" aria-hidden="true"></i>
+    <%= site_mark site, size: "size-6 opacity-60" %>
+    <span class="flex-1">
+      <span class="font-medium"><%= site.display_name %></span>
+      <span class="hint mt-0.5 block text-xs">Off on this Sherlock. Set it up first.</span>
+    </span>
+    <span class="tag-neutral">Off</span>
+  <% end %>
+<% else %>
 <label class="card flex items-center gap-3 p-3 <%= added ? "" : "cursor-pointer hover:border-line-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft" %>" data-filter-target="item" data-name="<%= "#{site.name} #{site.short_name}".downcase %>">
   <% if added %>
     <i class="bi bi-check-circle-fill text-base leading-none text-up" aria-hidden="true"></i>
@@ -17,3 +30,4 @@
   </span>
   <% if added %><span class="tag-up">Connected</span><% elsif site.beta? %><span class="tag-warn">Beta</span><% end %>
 </label>
+<% end %>
