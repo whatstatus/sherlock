@@ -20,13 +20,19 @@
 /* The dots where the ruler crosses each line, ringed so they stand out on a filled area. */
 .cds--chart-holder .hover-dot { stroke: var(--surface); stroke-width: 2px; pointer-events: none; }
 
-/* Placeholder history before tracking began: a faint word over the placeholder part. */
+/* Placeholder history before tracking began: a faint word over the placeholder part of the plot, which
+   the chart places. It's the same size on every chart. The part narrows as tracking goes on, so once
+   the word (about 9rem wide) no longer fits with some room to spare, it goes. Until it's placed it has
+   no width, so nothing shows. */
 .chart-sample-mark {
-  position: absolute; inset-block: 0 3rem; left: 3rem;
+  position: absolute;
   display: flex; align-items: center; justify-content: center;
-  font-size: 2.75rem; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase;
+  container-type: inline-size;
+  font-size: 1.5rem; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase;
   color: var(--line-strong); opacity: 0.6; pointer-events: none;
 }
+.chart-sample-mark > span { padding-left: 0.3em; }
+@container (max-width: 11rem) { .chart-sample-mark > span { display: none; } }
 /* Placeholder series come last; Carbon can't leave a series out of the legend. */
 [data-sample-groups="1"] .legend-item:nth-last-child(-n+1),
 [data-sample-groups="2"] .legend-item:nth-last-child(-n+2) { display: none; }

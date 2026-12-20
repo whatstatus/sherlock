@@ -177,7 +177,10 @@ export default class extends Controller {
     })
     this.layer = layer
     const chart = this.chart
-    chart.services.events.addEventListener("render-finished", () => this.#shadeOutages(chart, mount))
+    chart.services.events.addEventListener("render-finished", () => {
+      this.#shadeOutages(chart, mount)
+      this.#placeSampleMark(chart, mount)
+    })
     if (!old) return
     let swapped = false
     const swap = () => {
@@ -473,16 +476,34 @@ export default class extends Controller {
     return hours % 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${Math.floor(hours / 24)}d`
   }
 
-  // A faint "Sample" across the placeholder part of the chart.
+  // A faint "Sample" across the placeholder part of the chart, placed by #placeSampleMark.
   #sampleMark() {
     const mark = document.createElement("span")
     mark.className = "chart-sample-mark"
     mark.setAttribute("aria-hidden", "true")
-    mark.textContent = "Sample"
-    const start = this.samples[0].date.getTime()
-    const end = this.sampleEnd.getTime()
-    mark.style.width = `${Math.min(100, (100 * (end - start)) / (Date.now() - start))}%`
+    mark.append(Object.assign(document.createElement("span"), { textContent: "Sample" }))
     return mark
+  }
+
+  // Covers the plot from its left edge to where tracking began, after every draw like the outages,
+  // since Carbon redraws on resize. The CSS hides the word when that part is too narrow for it.
+  #placeSampleMark(chart, mount) {
+    const mark = mount.parentNode.querySelector(":scope > .chart-sample-mark")
+    const backdrop = mount.querySelector("svg.chart-grid-backdrop")
+    if (!mark || !backdrop) return
+    const scale = chart.services.cartesianScales.getMainXScale()
+    const [ left, right ] = scale.range()
+    const end = Math.min(right, Math.max(left, scale(this.sampleEnd)))
+    const top = Number(backdrop.getAttribute("y"))
+    const height = Number(backdrop.getAttribute("height"))
+    const toScreen = backdrop.parentNode.getScreenCTM()
+    const origin = this.canvasTarget.getBoundingClientRect()
+    Object.assign(mark.style, {
+      left: `${toScreen.e + toScreen.a * left - origin.left}px`,
+      top: `${toScreen.f + toScreen.d * top - origin.top}px`,
+      width: `${toScreen.a * (end - left)}px`,
+      height: `${toScreen.d * height}px`
+    })
   }
 
   // Five steps from --accent-soft to --accent, so heatmaps follow the theme.
