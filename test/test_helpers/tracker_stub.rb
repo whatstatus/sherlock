@@ -4,11 +4,6 @@
 module TrackerStub
   Response = Struct.new(:code, :body, :headers) do
     def [](name) = headers[name]
-
-    def get_fields(name)
-      key, value = headers.find { |k, _| k.casecmp?(name) }
-      Array(value) if key
-    end
   end
 
   def stub_tracker(responses)

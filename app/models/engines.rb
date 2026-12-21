@@ -3,11 +3,7 @@
 # to be for; adapters that don't need it ignore it. Error messages are shown to users and saved, so
 # they must never contain the key.
 module Engines
-  class Error < StandardError
-    # A session cookie the tracker rotated in an answer Sherlock then couldn't use (MyAnonamouse). The
-    # connection still saves it, or the old cookie would be dead on the next poll.
-    attr_accessor :rotated_credential
-  end
+  class Error < StandardError; end
 
   # The tracker refused the key: wrong, revoked or missing permission. Polling stops until the user
   # replaces it.
@@ -39,15 +35,10 @@ module Engines
     :external_user_id, :external_username,
     :uploaded, :downloaded, :ratio, :required_ratio, :bonus_points,
     :seeding, :leeching, :snatched, :hit_and_runs, :user_class,
-    :uploads, :forum_posts, :torrent_comments,
-    :rotated_credential
+    :uploads, :forum_posts, :torrent_comments
   ) do
-    def initialize(rotated_credential: nil, **)
-      super
-    end
-
     def snapshot_attributes
-      to_h.except(:external_user_id, :external_username, :rotated_credential)
+      to_h.except(:external_user_id, :external_username)
     end
 
     def trackable?
