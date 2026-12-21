@@ -10,11 +10,8 @@ class Settings::Connections::PollsController < Settings::Connections::BaseContro
       return redirect_back_or_to settings_tracker_path(@connection.site), notice: "#{@connection.site.name} was updated #{helpers.time_ago_in_words(@connection.polled_at)} ago. Try again later."
     end
 
-    case @connection.poll!
-    when true
+    if @connection.poll!
       redirect_back_or_to settings_tracker_path(@connection.site), notice: "#{@connection.site.display_name} answered. Numbers updated."
-    when nil
-      redirect_back_or_to settings_tracker_path(@connection.site), notice: "Your key changed while Sherlock was asking #{@connection.site.name}. Try again."
     else
       redirect_back_or_to settings_tracker_path(@connection.site), alert: @connection.error_message
     end

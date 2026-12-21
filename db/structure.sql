@@ -3068,6 +3068,7 @@ ALTER TABLE ONLY sherlockdb.status_alerts
 SET search_path TO sherlockdb;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261221180000'),
 ('20261205120000'),
 ('20261204172549'),
 ('20261204172548'),
