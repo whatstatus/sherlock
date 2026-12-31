@@ -15,7 +15,7 @@
     <% elsif @site.reported_by?(Current.user) %>
       <div class="mb-6 space-y-3 text-ink-soft">
         <p>Sherlock doesn't take your <%= @site.name %> <%= @site.passkey_credential? ? "passkey" : "key" %> here. Instead, a small user script in your own browser reads your stats on <%= @site.name %> while you're signed in, and sends them here. Sherlock never contacts <%= @site.name %>, and never sees your password, cookies or passkey.</p>
-        <p>Updates only arrive while you browse <%= @site.name %>, so your charts have gaps on days you don't. Your browser could change the numbers before sending them, so they're marked self-reported and stay off the leaderboard.</p>
+        <p>Updates only arrive while you browse <%= @site.name %>, so your charts have gaps on days you don't.<% if @site.user_script_history? %> If you've unlocked stats graphs there and import their history, your next visit fills them in.<% end %> Your browser could change the numbers before sending them, so they're marked self-reported and stay off the leaderboard.</p>
       </div>
       <details class="card mb-6 p-4 text-sm">
         <summary class="cursor-pointer font-medium">What the script sends</summary>

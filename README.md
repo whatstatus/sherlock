@@ -24,7 +24,7 @@ These screenshots use made-up demo data.
 - A status page with the website, tracker and IRC checks of each tracker, and alerts on your phone
   through Pushover or ntfy when one goes down or comes back up. Charts shade the outages of your
   own trackers. Some of the hosted version's checks are public at
-  [whatstatus.info](https://whatstatus.info).
+  [whatstatus.info](https://whatstatus.info), also as a [JSON API](https://whatstatus.info/api).
 - A leaderboard for each tracker, ranked by net upload, among the members connected to that tracker.
   You only show up on it if you opt in.
 - Share cards: an image of the buffer you gained, to post on a tracker.
@@ -197,7 +197,18 @@ setup on the tracker's page in Sherlock walks them through it. The script reads 
 the tracker in their browser, at most once an hour, and sends Sherlock what they see. Sherlock never
 contacts the tracker for them, and no tracker credential ever leaves the browser. These stats show as
 self-reported and stay off the leaderboard. On PassThePopcorn, members can also import the past stats
-the tracker shows, from before they joined Sherlock.
+the tracker shows, from before they joined Sherlock. After that, each visit also fills in the time since
+the last one. What it can fill depends on the stats graphs the member unlocked there:
+
+| Graph | Reaches back | Detail |
+|---|---|---|
+| Daily | 7 days | By the hour |
+| Monthly | 30 days | By the day |
+| Yearly | A year | About by the week |
+| None | | Updates only while they browse. What they upload and download between visits counts when they come back |
+
+The graphs only have upload, download and bonus points, and Sherlock works out the ratio. Everything else,
+like seeding, is only recorded on visits. Turning the import off keeps what was imported.
 
 Admins can switch BroadcasTheNet and HDBits to the user script too, on the tracker's page, if their rules
 don't allow handing a key to another server. That deletes the members' keys; admins keep their own.

@@ -9,6 +9,9 @@ class Connection < ApplicationRecord
   REPORT_OVERDUE_AFTER = 3.days
   # PassThePopcorn's stats tab has about 250 points: hourly for a week, daily for a month, weekly for a year.
   HISTORY_LIMIT = 2_000
+  # Collected updates further apart than this leave at least one full hour without any, which the
+  # tracker's history can fill.
+  HISTORY_GAP = 2.hours
 
   belongs_to :user
   belongs_to :site
@@ -143,22 +146,33 @@ class Connection < ApplicationRecord
   end
 
   # History the tracker shows the member, like PassThePopcorn's stats tab, read by the user script: points
-  # with a time in milliseconds, uploaded, downloaded and bonus points. Only points from before the first
-  # update Sherlock collected are kept, so imported history never mixes with what Sherlock saw itself, and
-  # importing again adds nothing it already has. Returns how many points were added.
+  # with a time in milliseconds, uploaded, downloaded and bonus points. Only points from hours without an
+  # update are kept, so what Sherlock collected always wins and importing again adds nothing it already
+  # has. Nothing newer than the last collected update is kept, since that one has every stat and stays the
+  # latest. Returns how many points were added.
   def import_history!(points, user_id:)
     raise Engines::Error, "Sherlock reads #{site.name} with your key, not the user script." unless reported?
     raise Engines::Error, "That's another #{site.name} account than #{external_username}." if user_id != external_user_id
     raise ArgumentError, "That's more history than Sherlock takes." if points.size > HISTORY_LIMIT
 
-    collected_from = snapshots.where.not(source: :tracker_history).minimum(:created_at) || Time.current
-    known = snapshots.source_tracker_history.pluck(:created_at).to_set(&:to_i)
+    collected = snapshots.where.not(source: :tracker_history).chronological.pluck(:created_at, :uploaded, :downloaded)
+    hour = ->(time) { time.to_i / 1.hour.to_i }
+    covered = (collected.map(&:first) + snapshots.source_tracker_history.pluck(:created_at)).to_set(&hour)
     rows = points.filter_map do |point|
       at = Time.at(Integer(point[:at].to_s) / 1000).utc
       uploaded, downloaded = Integer(point[:uploaded].to_s), Integer(point[:downloaded].to_s)
       bonus_points = point[:bonus_points].nil? ? nil : BigDecimal(point[:bonus_points].to_s).round(2)
       raise ArgumentError, "History must be numbers of 0 or more." if [ uploaded, downloaded, bonus_points || 0 ].any?(&:negative?)
-      next unless at.year >= 2000 && at < collected_from && known.add?(at.to_i)
+      following = collected.bsearch_index { |time,| time > at }
+      next unless at.year >= 2000 && following && covered.add?(hour.(at))
+
+      # The profile rounds its totals and the stats tab doesn't. Kept between the updates around it, a
+      # point can't show upload or download that never happened.
+      if following.positive?
+        before, after = collected[following - 1], collected[following]
+        uploaded = uploaded.clamp(*[ before[1], after[1] ].minmax)
+        downloaded = downloaded.clamp(*[ before[2], after[2] ].minmax)
+      end
 
       # The stats tab has no ratio, but it's exact from the totals.
       ratio = (BigDecimal(uploaded) / downloaded).round(4) if downloaded.positive?
@@ -175,17 +189,10 @@ class Connection < ApplicationRecord
     raise ArgumentError, "History must be numbers."
   end
 
-  # Only the member does this, on Sherlock. The script never removes history.
-  def remove_history!
-    transaction do
-      snapshots.source_tracker_history.delete_all
-      update!(history_import: :declined, history_imported_at: nil)
-    end
-  end
-
-  # Whether the script should send the tracker's history with its next report.
+  # Whether the script should send the tracker's history along: it never did, or the member was away
+  # since the last import. An import that fails is asked for again with the next report.
   def history_needed?
-    history_wanted? && history_imported_at.nil? && is_history_available?
+    history_wanted? && is_history_available? && (history_imported_at.nil? || gap_since?(history_imported_at))
   end
 
   # When the instance key turns out to be this account's own (Site#use_instance_key!).
@@ -315,6 +322,11 @@ class Connection < ApplicationRecord
   end
 
   private
+    def gap_since?(time)
+      collected = snapshots.where.not(source: :tracker_history).where(created_at: time..).chronological.pluck(:created_at)
+      [ time, *collected ].each_cons(2).any? { |before, after| after - before > HISTORY_GAP }
+    end
+
     def refuse_unless_available!
       raise Engines::Error, "#{site.display_name} isn't available to you on this Sherlock." unless site.available_to?(user)
     end

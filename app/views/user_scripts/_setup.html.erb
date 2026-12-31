@@ -71,7 +71,7 @@
   <% if site %>
   <li>
     <p class="flex items-center gap-1.5 font-medium text-ink"><span>4.</span>Browse <%= site.name %></p>
-    <p class="hint mt-1">While you're signed in there, the script reads your profile at most once an hour and sends your stats here. A short message there says when it did, or why it couldn't.<% if site.user_script_history? %> If you have a stats tab on your profile, it also offers to import its history.<% end %></p>
+    <p class="hint mt-1">While you're signed in there, the script reads your profile at most once an hour and sends your stats here. A short message there says when it did, or why it couldn't.<% if site.user_script_history? %> If you've unlocked stats graphs on your profile, it also offers to import their history, and to fill in the times you're away.<% end %></p>
   </li>
   <% end %>
 </ol>

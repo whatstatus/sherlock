@@ -127,23 +127,26 @@
       <div>
         <p class="font-medium">Stats tab history</p>
         <p class="hint">
-          <% if connection.history_imported_at %>
-            <% from, to = imported.minimum(:created_at), imported.maximum(:created_at) %>
-            <%= from ? "Imported #{pluralize(number_with_delimiter(imported.count), "update")} from #{l from.in_time_zone.to_date, format: "%B %-d, %Y"} to #{l to.in_time_zone.to_date, format: "%B %-d, %Y"}, from before Sherlock's first update." : "Imported. #{connection.site.name} had no history from before Sherlock's first update." %>
-            Turning it off deletes them. What Sherlock collected itself stays.
-          <% elsif on %>
-            The script sends it with its next update from <%= connection.site.name %>.
-          <% elsif connection.is_history_available? %>
-            Your stats tab on <%= connection.site.name %> has history from before Sherlock's first update. Import it to see it in your charts.
-          <% else %>
-            The script didn't find a stats tab on your <%= connection.site.name %> profile. If you unlock one, you can import its history here.
+          <% if (from = imported.minimum(:created_at)) %>
+            Imported <%= pluralize(number_with_delimiter(imported.count), "update") %> from <%= l from.in_time_zone.to_date, format: "%B %-d, %Y" %> to <%= l imported.maximum(:created_at).in_time_zone.to_date, format: "%B %-d, %Y" %>.<%= " They stay if you turn this off." if on %>
           <% end %>
+          <% if !connection.is_history_available? %>
+            The script found no stats graphs on your <%= connection.site.name %> profile. Your stats still update while you browse there, and what you upload and download between visits counts when you come back.
+          <% elsif !on %>
+            Turn this on to import what your stats graphs on <%= connection.site.name %> have, and to fill in the times you're away.
+          <% elsif connection.history_imported_at %>
+            Times you're away are filled in on your next visit to <%= connection.site.name %>.
+          <% else %>
+            The script sends it with its next update from <%= connection.site.name %>.
+          <% end %>
+        </p>
+        <p class="hint mt-1">
+          It depends on the graphs you've unlocked there: Daily has the last 7 days by the hour, Monthly the last 30 days by the day, and Yearly the last year about by the week.
         </p>
       </div>
       <%= button_to settings_connection_history_import_path(connection), method: on ? :delete : :post,
             form_class: "inline-flex", class: "switch shrink-0", role: "switch", disabled: !on && !connection.is_history_available?,
-            aria: { checked: on, label: "Import stats tab history" },
-            data: ({ turbo_confirm: "Delete the #{number_with_delimiter(imported.count)} imported updates? What Sherlock collected itself stays." } if imported.exists?) do %>
+            aria: { checked: on, label: "Import stats tab history" } do %>
         <span class="switch-thumb"></span>
       <% end %>
     </div>

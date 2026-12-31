@@ -1,4 +1,4 @@
-<%# locals: (about: nil) %>
+<%# locals: (about: nil, api: nil) %>
 <% version = Rails.configuration.x.version %>
 <footer class="hint px-6 py-6 text-center text-xs">
   <% if version == "unknown" %>
@@ -8,4 +8,5 @@
   <% end %>
   · <%= link_to "Privacy", privacy_path, class: "hover:text-ink" %>
   <% if about %>· <%= link_to "About", about, class: "hover:text-ink" %><% end %>
+  <% if api %>· <%= link_to "API", api, class: "hover:text-ink" %><% end %>
 </footer>

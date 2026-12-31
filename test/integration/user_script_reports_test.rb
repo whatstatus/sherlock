@@ -148,11 +148,10 @@ class UserScriptReportsTest < ActionDispatch::IntegrationTest
     assert_equal({ "username" => "[FILTERED]", "user_id" => "[FILTERED]", "invited_by_user_id" => "7", "site" => "passthepopcorn" }, filtered)
   end
 
-  test "imported history only fills in before Sherlock's first update, once, and only the member removes it" do
+  test "imported history only fills in what Sherlock is missing, once, and stays when the member turns it off" do
     report stats: { uploaded: 300, downloaded: 100 }, history_available: true
     assert_equal "undecided", response.parsed_body["history"]
     connection = @alice.connections.find_by!(site: sites(:passthepopcorn))
-    collected = connection.snapshots.sole
     ms = ->(time) { (time.to_f * 1000).to_i }
     points = [
       { at: ms.(2.days.ago), uploaded: 100, downloaded: 40, bonus_points: 7 },
@@ -165,7 +164,7 @@ class UserScriptReportsTest < ActionDispatch::IntegrationTest
       assert_response :unprocessable_entity, "another account's history"
 
       import_history(points:)
-      assert_equal 2, response.parsed_body["added"], "nothing from after the first collected update"
+      assert_equal 2, response.parsed_body["added"], "nothing from after the last collected update"
       import_history(points:)
       assert_equal 0, response.parsed_body["added"], "importing again adds nothing"
     end
@@ -177,14 +176,57 @@ class UserScriptReportsTest < ActionDispatch::IntegrationTest
 
     sign_in_as @alice
     delete settings_connection_history_import_path(connection)
-    assert_empty connection.snapshots.source_tracker_history
-    assert_equal [ collected ], connection.snapshots.to_a, "what Sherlock collected stays"
+    assert_equal 3, connection.snapshots.count, "the imported updates and the collected one stay"
     assert connection.reload.history_declined?
 
     post settings_connection_history_import_path(connection)
     connection.update_column(:polled_at, 2.hours.ago)
     report stats: { uploaded: 310, downloaded: 100 }, history_available: true
     assert_equal true, response.parsed_body["history_needed"], "turned back on, so the script sends it again"
+
+    connection.update_column(:polled_at, 2.hours.ago)
+    report stats: { uploaded: 320, downloaded: 100 }, history_available: false
+    assert_equal [ true, false ], response.parsed_body.values_at("saved", "history_needed"), "no graphs, so just the update"
+  end
+
+  test "after the member was away, the next report asks for history and fills only the gap" do
+    start = Time.utc(2026, 11, 2, 10, 20)
+    ms = ->(time) { (time.to_f * 1000).to_i }
+    totals = ->(connection) { connection.snapshots.chronological.map { [ _1.created_at.strftime("%d %H:%M"), _1.uploaded, _1.downloaded ] } }
+
+    travel_to start
+    report stats: { uploaded: 300, downloaded: 100, seeding: 5 }, history_available: true
+    import_history(points: [])
+    connection = @alice.connections.find_by!(site: sites(:passthepopcorn))
+
+    travel_to start + 2.hours
+    report stats: { uploaded: 310, downloaded: 100, seeding: 5 }, history_available: true
+    assert_equal false, response.parsed_body["history_needed"], "browsing on, so nothing is missing"
+
+    travel_to start + 1.day
+    report stats: { uploaded: 400, downloaded: 100, seeding: 7 }, history_available: true
+    assert_equal true, response.parsed_body["history_needed"]
+    travel 1.hour
+    report stats: { uploaded: 400, downloaded: 100, seeding: 7 }, history_available: true
+    assert_equal true, response.parsed_body["history_needed"], "asked again until an import arrives"
+
+    import_history(points: [
+      { at: ms.(start + 125.minutes), uploaded: 311, downloaded: 100 },
+      { at: ms.(start + 9.hours), uploaded: 350, downloaded: 100 },
+      { at: ms.(start + 12.hours), uploaded: 401, downloaded: 99 },
+      { at: ms.(start + 26.hours), uploaded: 402, downloaded: 100 }
+    ])
+    assert_equal [ [ "02 10:20", 300, 100 ], [ "02 12:20", 310, 100 ], [ "02 19:20", 350, 100 ], [ "02 22:20", 400, 100 ],
+      [ "03 10:20", 400, 100 ], [ "03 11:20", 400, 100 ] ], totals.(connection),
+      "nothing in an hour with an update or after the last one, and totals stay between the updates around them"
+
+    days = connection.reload.history("month").points
+    assert_equal [ 5, 7 ], days.map { _1[:seeding] }, "a day ending on imported history keeps the stats collected that day"
+    assert_equal [ nil, 2 ], days.map { _1.delta(:seeding) }
+
+    travel 1.hour
+    report stats: { uploaded: 410, downloaded: 100 }, history_available: true
+    assert_equal false, response.parsed_body["history_needed"], "filled, so the script stops sending it"
   end
 
   test "imported history keeps a huge ratio, as snapshots.ratio is a plain numeric" do

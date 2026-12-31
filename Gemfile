@@ -57,7 +57,7 @@ end
 
 gem "tailwindcss-rails", "~> 4.7"
 
-gem "csv", "~> 3.3"
+gem "csv", "~> 3.4"
 
 gem "mission_control-jobs", "~> 1.3"
 

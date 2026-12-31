@@ -10,7 +10,8 @@
         return { userId, username: link.textContent.trim(), stats: this.read(doc), history: this.history(doc) }
       },
       // The profile's Stats tab draws charts from totals in its scripts, for whichever ones the member
-      // unlocked: hourly for a week (day), daily for a month (month) and about weekly for a year (year),
+      // unlocked. PTP sells each range on its own: hourly for a week (day), daily for a month (month) and
+      // about weekly for a year (year),
       // as InitStatChart('chart_stats_day_upload', 'Upload', [[milliseconds, bytes], ...]). Merged into one
       // point per moment. null without the tab.
       history(doc) {

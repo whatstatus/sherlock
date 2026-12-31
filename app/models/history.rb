@@ -4,7 +4,7 @@ class History
   RANGES = %w[day week month quarter year all].freeze
   DURATIONS = { "day" => 1.day, "week" => 7.days, "month" => 30.days, "quarter" => 90.days, "year" => 365.days }.freeze
   STATS = %i[uploaded downloaded buffer ratio bonus_points seeding leeching snatched uploads forum_posts torrent_comments].freeze
-  COLUMNS = %i[created_at uploaded downloaded ratio bonus_points seeding leeching snatched uploads forum_posts torrent_comments required_ratio].freeze
+  COLUMNS = %i[created_at uploaded downloaded ratio bonus_points seeding leeching snatched uploads forum_posts torrent_comments required_ratio source].freeze
 
   Point = Data.define(:time, :values, :deltas) do
     def [](stat) = values[stat]
@@ -66,7 +66,8 @@ class History
       buckets.map do |time, row|
         values = values_of(row)
         deltas = STATS.index_with { |stat| previous && values[stat] && previous[stat] && values[stat] - previous[stat] }
-        previous = values
+        # A stat missing here, as in imported history, counts its next change from when it was last known.
+        previous = previous ? previous.merge(values.compact) : values
         Point.new(time:, values:, deltas:)
       end
     end
@@ -132,7 +133,17 @@ class History
     def buckets
       scope.chronological.pluck(*COLUMNS)
         .group_by { |row| bucket_for(row.first) }
-        .transform_values(&:last)
+        .transform_values { |rows| last_of(rows) }
+    end
+
+    # Imported history only has the totals, so the other stats come from the last update Sherlock collected
+    # in the same interval.
+    def last_of(rows)
+      last = rows.last
+      return last unless last.last == "tracker_history"
+
+      collected = rows.reverse.find { _1.last != "tracker_history" }
+      collected ? last.zip(collected).map { |imported, other| imported.nil? ? other : imported } : last
     end
 
     def bucket_for(time)

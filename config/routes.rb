@@ -1,9 +1,11 @@
 Rails.application.routes.draw do
   # The apex whatstatus.info (whatstatus.localhost in development) is the Status page for anyone,
-  # with the old WhatStatus page under /about.
+  # with the old WhatStatus page under /about and the page's JSON API, documented on /api.
   constraints(host: /\Awhatstatus\.(info|localhost)\z/) do
     root "whatstatus#show", as: :whatstatus_root
     get "about" => "whatstatus#about", as: :whatstatus_about
+    get "api" => "whatstatus#api", as: :whatstatus_api
+    get "api/status" => "whatstatus/statuses#show", as: :whatstatus_api_status, format: false, defaults: { format: :json }
   end
   root "landings#show"
 

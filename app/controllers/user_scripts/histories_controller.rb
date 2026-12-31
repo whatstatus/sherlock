@@ -1,6 +1,5 @@
 # History a tracker shows the member, like PassThePopcorn's stats tab, which their user script imports
-# once they agree (Connection#import_history!), or the member's no to it. The script only ever adds:
-# removing imported history is on Sherlock (Settings::Connections::HistoryImportsController).
+# once they agree (Connection#import_history!), or the member's no to it. The script only ever adds.
 class UserScripts::HistoriesController < UserScripts::BaseController
   before_action :set_connection
 

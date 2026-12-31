@@ -30,7 +30,8 @@
 // a report was saved: always the first time, then after each one unless the member turned that off, and
 // what went wrong when it couldn't send, at most once a day. Where the tracker shows the member their
 // history too, the message asks once whether to import it, and the script manager's menu imports it any
-// time. The script only ever adds history: removing it is on Sherlock. Signing out of Sherlock unlinks it.
+// time. Once imported, it also fills in the hours the member was away, on their next visit. The script only
+// ever adds history. Signing out of Sherlock unlinks it.
 //
 // 2. Show stats on the tracker. On <%= @buffer_sites.map(&:name).to_sentence %> it sends nothing, and does nothing until
 // the member turns on the buffer in Settings → User script. Then it adds their buffer to the pages they open there.
@@ -163,16 +164,18 @@
     const welcomed = `welcomed:${slug}`
     const first = answer.body.saved && !(await GM.getValue(welcomed, false))
     if (first) await GM.setValue(welcomed, true)
-    if (history && answer.body.history_needed) {
-      // Turned on on Sherlock since the last report.
-      notify(await importHistory(token, slug, parser, found))
+    // Turned on on Sherlock since the last report, or the member was away. The graphs they unlocked may have
+    // nothing for that time, which reads as any other update.
+    const added = history && answer.body.history_needed ? await sendHistory(token, slug, found) : 0
+    if (added) {
+      if (first || (await GM.getValue("messages", true))) notify(imported(parser, added))
     } else if (history && answer.body.history === "undecided") {
       const since = new Date(history[0].at).toLocaleDateString(undefined, { year: "numeric", month: "long" })
       const decline = async () => {
         await send(token, "history/decline", { site: slug })
         return `Sherlock won't import it. You can still import it from ${GM.info?.scriptHandler || "your script manager"}'s menu or in the tracker's settings on Sherlock.`
       }
-      notify(`${first ? `Now tracking your ${parser.name} stats. ` : ""}Your stats tab has history back to ${since}. Import it into Sherlock?`, {
+      notify(`${first ? `Now tracking your ${parser.name} stats. ` : ""}Your stats graphs go back to ${since}. Import it into Sherlock, and fill in the times you're away?`, {
         sticky: true,
         close: decline,
         actions: [["Import history", () => importHistory(token, slug, parser, found)], ["No thanks", decline]],
@@ -189,14 +192,22 @@
     }
   }
 
-  // Sends the history the parser found. Sherlock keeps what's from before its first update and remembers
-  // that the member wants it.
-  async function importHistory(token, slug, parser, found) {
+  // Sends the history the parser found. Sherlock keeps what's from hours it has no update from and
+  // remembers that the member wants it.
+  async function sendHistory(token, slug, found) {
     const answer = await send(token, "history", { site: slug, user_id: found.userId, points: found.history })
     if (answer.status !== 200) throw refused(answer)
 
-    const added = answer.body.added
-    return added ? `Imported ${added} ${added === 1 ? "update" : "updates"} of ${parser.name} history.` : `Sherlock already has your ${parser.name} history.`
+    return answer.body.added
+  }
+
+  function imported(parser, added) {
+    return `Imported ${added} ${added === 1 ? "update" : "updates"} of ${parser.name} history.`
+  }
+
+  async function importHistory(token, slug, parser, found) {
+    const added = await sendHistory(token, slug, found)
+    return added ? imported(parser, added) : `Sherlock already has your ${parser.name} history.`
   }
 
   async function importFromMenu(slug, parser) {
@@ -207,7 +218,7 @@
 
     const found = await parser.collect()
     if (!found) throw new Error(`Sign in to ${parser.name} first.`)
-    if (!found.history) throw new Error(`Your stats tab isn't available on ${parser.name}.`)
+    if (!found.history) throw new Error(`You have no stats graphs on your ${parser.name} profile.`)
 
     return importHistory(token, slug, parser, found)
   }
