@@ -46,7 +46,7 @@ class Site < ApplicationRecord
   # UNIT3D trackers that hold every member to one minimum ratio their API doesn't report. The buffer
   # counts at it, as the tracker's own does. Read when the buffer is worked out, so stored snapshots
   # follow it too. From the "global MR" note in each tracker's definition in Jackett and Prowlarr.
-  FIXED_REQUIRED_RATIOS = { "aither" => 0.4r, "blutopia" => 0.4r, "onlyencodes" => 0.4r }.freeze
+  FIXED_REQUIRED_RATIOS = { "aither" => 0.4r, "blutopia" => 0.4r, "luminarr" => 0.6r, "onlyencodes" => 0.4r }.freeze
 
   def fixed_required_ratio
     FIXED_REQUIRED_RATIOS[slug] if is_required_ratio_supported?
@@ -372,6 +372,7 @@ class Site < ApplicationRecord
     "homiehelpdesk" => "#2ba3a8",
     "itatorrents" => "#8a8f8b",
     "lst" => "#a5a5a5",
+    "luminarr" => "#7891d1",
     "oldtoons" => "#e39aa3",
     "onlyencodes" => "#f2a23a",
     "racing4everyone" => "#b86b75",

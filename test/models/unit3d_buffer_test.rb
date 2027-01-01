@@ -8,7 +8,7 @@ class Unit3dBufferTest < ActiveSupport::TestCase
 
   setup { silence_warnings { Rails.application.load_seed } }
 
-  { "aither" => 0.4r, "blutopia" => 0.4r, "onlyencodes" => 0.4r }.each do |slug, minimum|
+  { "aither" => 0.4r, "blutopia" => 0.4r, "luminarr" => 0.6r, "onlyencodes" => 0.4r }.each do |slug, minimum|
     test "#{slug} counts its buffer at #{minimum.to_f}" do
       connection = connect(slug)
       connection.snapshots.create!(uploaded: 120 * GIB, downloaded: 30 * GIB, created_at: 2.hours.ago)

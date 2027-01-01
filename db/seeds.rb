@@ -70,6 +70,7 @@ SITES = [
     "homiehelpdesk" => [ "HomieHelpDesk", "HHD", "https://homiehelpdesk.net" ],
     "itatorrents" => [ "ItaTorrents", "ITT", "https://itatorrents.xyz" ],
     "lst" => [ "LST", "LST", "https://lst.gg" ],
+    "luminarr" => [ "Luminarr", "LUME", "https://luminarr.me" ],
     "oldtoons" => [ "OldToons", "OTW", "https://oldtoons.world" ],
     "onlyencodes" => [ "OnlyEncodes", "OE", "https://onlyencodes.cc" ],
     "racing4everyone" => [ "Racing4Everyone", "R4E", "https://racing4everyone.eu" ],
@@ -120,7 +121,7 @@ STATUS_URLS = {
 # Defaults that turned out wrong: a bare /announce only reaches the web server in front of Ocelot.
 STATUS_OLD_URLS = %w[https://flacsfor.me/announce https://home.opsfet.ch/announce https://tracker.gazellegames.net/announce].freeze
 # UNIT3D trackers whose IRC is irc.<their host>:6697. Their announce runs on the website's server.
-STATUS_UNIT3D_IRC = %w[aither darkpeers homiehelpdesk itatorrents lst onlyencodes reelflix seedpool uploadcx yuscene].freeze
+STATUS_UNIT3D_IRC = %w[aither darkpeers homiehelpdesk itatorrents lst luminarr onlyencodes reelflix seedpool uploadcx yuscene].freeze
 
 Site.where.not(base_url: nil).find_each do |site|
   urls = { website: site.base_url, **STATUS_URLS.fetch(site.slug, {}) }
