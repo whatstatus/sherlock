@@ -81,6 +81,7 @@ SITES = [
   }.map do |slug, (name, short_name, base_url)|
     # UNIT3D keeps the API key page under the user's own profile, so the link can only go to the site.
     { slug:, name:, short_name:, engine: "unit3d", tier: "beta", base_url:, api_key_url: base_url,
+      is_required_ratio_supported: Site::FIXED_REQUIRED_RATIOS.key?(slug),
       key_instructions: "Open your profile, go to Settings, then API key, and copy the key marked Active." }
   end
 ].freeze

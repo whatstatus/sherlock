@@ -46,6 +46,6 @@ class Snapshot < ApplicationRecord
 
   private
     def last_required_ratio
-      required_ratio || connection.required_ratio_at(created_at)
+      connection.site.fixed_required_ratio || required_ratio || connection.required_ratio_at(created_at)
     end
 end

@@ -157,7 +157,7 @@ class History
       created_at, uploaded, downloaded, ratio, bonus_points, seeding, leeching, snatched, uploads, forum_posts, torrent_comments, required_ratio = row
       @required_ratio = required_ratio unless required_ratio.nil? || !@connection.site.is_required_ratio_supported?
       rules = RequiredRatio.for(@connection.site, uploaded:, downloaded:, required_ratio: @required_ratio, seeding:, snatched:)
-      buffer = rules&.buffer || Snapshot.buffer(uploaded, downloaded, @required_ratio)
+      buffer = rules&.buffer || Snapshot.buffer(uploaded, downloaded, @connection.site.fixed_required_ratio || @required_ratio)
       { created_at:, uploaded:, downloaded:, buffer:, ratio:, bonus_points:, seeding:, leeching:, snatched:, uploads:, forum_posts:, torrent_comments: }
     end
 end

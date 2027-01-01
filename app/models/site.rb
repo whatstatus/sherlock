@@ -43,6 +43,15 @@ class Site < ApplicationRecord
   # Trackers anyone may join through with an open invite: read with the instance key and open to everyone.
   scope :joinable, -> { instance_key.everyone.where.not(tier: :unsupported).order(:name) }
 
+  # UNIT3D trackers that hold every member to one minimum ratio their API doesn't report. The buffer
+  # counts at it, as the tracker's own does. Read when the buffer is worked out, so stored snapshots
+  # follow it too. From the "global MR" note in each tracker's definition in Jackett and Prowlarr.
+  FIXED_REQUIRED_RATIOS = { "aither" => 0.4r, "blutopia" => 0.4r, "onlyencodes" => 0.4r }.freeze
+
+  def fixed_required_ratio
+    FIXED_REQUIRED_RATIOS[slug] if is_required_ratio_supported?
+  end
+
   def to_param
     slug
   end
